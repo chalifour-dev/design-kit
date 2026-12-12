@@ -1,0 +1,40 @@
+{
+  "name": "@noahchalifour/design-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A design system kit for a repository: DTCG tokens, component contracts, the `design` CLI, visual capture and diffs for Flutter and the web, a generated portal and reusable GitHub workflows.",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@11.8.0",
+  "engines": { "node": ">=22" },
+  "bin": {
+    "design": "./cli/bin/design.mjs"
+  },
+  "files": ["cli/bin", "cli/lib", "tokens/scripts", "contracts/schema", "contracts/scripts", "visual/capture", "visual/scripts", "portal", "!portal/test", "!portal/dist", "!portal/.astro", "templates", "flutter", "docs"],
+  "scripts": {
+    "test": "pnpm test:cli && pnpm test:tokens && pnpm test:contracts && pnpm test:visual && pnpm test:portal",
+    "test:cli": "cd example && node --test ../cli/test/*.test.mjs",
+    "test:tokens": "cd example && node --test ../tokens/test/*.test.mjs",
+    "test:contracts": "cd example && node --test ../contracts/test/*.test.mjs",
+    "test:visual": "cd example && node --test ../visual/test/*.test.mjs",
+    "test:portal": "cd example && node --test --test-concurrency=1 ../portal/test/*.test.mjs",
+    "test:e2e": "node --test e2e/*.test.mjs",
+    "lint:portal": "cd portal && node ../node_modules/astro/bin/astro.mjs check",
+    "example:generate": "node cli/bin/design.mjs --root example generate"
+  },
+  "dependencies": {
+    "@fontsource/manrope": "5.3.2",
+    "@fontsource/source-code-pro": "5.3.2",
+    "ajv": "8.20.0",
+    "astro": "7.4.14",
+    "axe-core": "4.14.1",
+    "pixelmatch": "8.0.0",
+    "playwright": "1.65.2",
+    "pngjs": "7.0.0",
+    "style-dictionary": "5.8.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^6.0.3"
+  }
+}

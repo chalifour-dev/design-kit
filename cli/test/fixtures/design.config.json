@@ -1,0 +1,59 @@
+{
+  "tokens": "design-system/tokens",
+  "contracts": "design-system/contracts",
+  "themes": [
+    "dark",
+    "light"
+  ],
+  "screenInventory": "docs/design-system/screen-inventory.md",
+  "platforms": {
+    "flutter": {
+      "project": "apps/flutter",
+      "library": "apps/flutter/packages/app_ui",
+      "tokens": "apps/flutter/packages/app_ui/lib/src/theme/tokens.g.dart",
+      "components": "apps/flutter/packages/app_ui/lib/src/components",
+      "app": "apps/flutter/lib",
+      "router": "apps/flutter/lib/config/router.dart",
+      "templates": [
+        "LibraryScreen"
+      ],
+      "ignoreValues": [
+        "apps/flutter/lib/ui/previews/"
+      ],
+      "scenarios": "apps/flutter/test/visual/visual_scenarios_test.dart",
+      "catalogue": "showcases/widgetbook/build/web",
+      "uiPaths": [
+        "apps/flutter/packages/app_ui/",
+        "apps/flutter/lib/",
+        "apps/flutter/assets/",
+        "apps/flutter/fonts/",
+        "showcases/widgetbook/",
+        "apps/flutter/test/visual/",
+        "apps/flutter/test/helpers/",
+        "apps/flutter/pubspec.yaml",
+        "apps/flutter/pubspec.lock"
+      ]
+    },
+    "web": {
+      "project": "apps/web",
+      "build": "pnpm --filter web build",
+      "dist": "apps/web/dist",
+      "specimens": "/design/",
+      "scenarios": "apps/web/visual/screens.mjs",
+      "components": "apps/web/src/components",
+      "pages": "apps/web/src/pages",
+      "source": "apps/web/src",
+      "catalogue": "showcases/storybook/storybook-static",
+      "uiPaths": [
+        "apps/web/src/",
+        "apps/web/public/",
+        "apps/web/visual/",
+        "apps/web/astro.config.mjs",
+        "apps/web/package.json",
+        "pnpm-lock.yaml"
+      ]
+    }
+  },
+  "name": "Fixture",
+  "cssPrefix": "ds"
+}

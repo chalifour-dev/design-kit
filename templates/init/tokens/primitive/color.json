@@ -1,0 +1,29 @@
+{
+  "color": {
+    "$type": "color",
+    "$description": "The raw palette. Components never read these; semantic tokens alias them.",
+    "neutral": {
+      "0": { "$value": "#FFFFFF" },
+      "50": { "$value": "#F5F6F7" },
+      "100": { "$value": "#E8EAED" },
+      "300": { "$value": "#B4B9C0" },
+      "500": { "$value": "#6B727D" },
+      "700": { "$value": "#3A3F47" },
+      "800": { "$value": "#24282E" },
+      "900": { "$value": "#16191D" },
+      "950": { "$value": "#0C0E10" }
+    },
+    "blue": {
+      "400": { "$value": "#5AA2FF" },
+      "600": { "$value": "#1F5FD1" }
+    },
+    "red": {
+      "400": { "$value": "#FF7A7A" },
+      "600": { "$value": "#C62828" }
+    },
+    "green": {
+      "400": { "$value": "#4FD18B" },
+      "600": { "$value": "#1B7F4B" }
+    }
+  }
+}

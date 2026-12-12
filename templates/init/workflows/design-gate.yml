@@ -1,0 +1,24 @@
+# Design gate: checks the tokens, contracts and escape hatches, decides with
+# the base commit's `design affected` whether the pull request needs
+# screenshots, and when it does captures the base and the head of every
+# affected platform. design-report.yml compares them and comments.
+#
+# Make the `design / gate` check required on the default branch.
+name: Design gate
+
+on:
+  pull_request:
+
+concurrency:
+  group: design-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  design:
+    uses: noahchalifour/design-kit/.github/workflows/gate.yml@{{ref}}
+    # Passes DESIGN_KIT_TOKEN, a token that can read the kit's repository,
+    # when the kit is private.
+    secrets: inherit

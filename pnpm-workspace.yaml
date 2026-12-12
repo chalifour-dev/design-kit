@@ -1,0 +1,5 @@
+# One package: the kit itself. Resolve only versions published at least a
+# day ago (the pnpm 11 default, stated so every machine agrees).
+minimumReleaseAge: 1440
+allowBuilds:
+  esbuild: false

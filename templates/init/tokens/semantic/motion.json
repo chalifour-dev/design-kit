@@ -1,0 +1,11 @@
+{
+  "duration": {
+    "$type": "duration",
+    "fast": { "$value": { "value": 120, "unit": "ms" }, "$description": "Hover and press feedback." },
+    "medium": { "$value": { "value": 220, "unit": "ms" }, "$description": "Things that enter or leave." }
+  },
+  "easing": {
+    "$type": "cubicBezier",
+    "standard": { "$value": [0.2, 0, 0, 1], "$description": "Most movement." }
+  }
+}

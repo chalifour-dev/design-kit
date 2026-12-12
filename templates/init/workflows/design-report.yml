@@ -1,0 +1,33 @@
+# Design report: after each Design gate run of a pull request, compares the
+# captures, keeps the report (an Actions artifact, or S3 when configured),
+# updates one comment on the pull request and sets the `visual-report` status.
+#
+# `workflow_run` runs this file from the default branch, never from the pull
+# request, so a pull request cannot change its own report.
+name: Design report
+
+on:
+  workflow_run:
+    workflows: [Design gate]
+    types: [completed]
+
+concurrency:
+  group: design-report-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+  statuses: write
+
+jobs:
+  report:
+    uses: noahchalifour/design-kit/.github/workflows/report.yml@{{ref}}
+    secrets: inherit
+    # Publish the report to an S3-compatible bucket instead of an artifact,
+    # with the secrets DESIGN_REPORTS_ACCESS_KEY and DESIGN_REPORTS_SECRET_KEY:
+    # with:
+    #   s3-endpoint: https://s3.example.com
+    #   s3-bucket: design-reports
+    #   s3-public-url: https://s3.example.com/design-reports

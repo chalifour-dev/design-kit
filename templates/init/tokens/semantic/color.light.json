@@ -1,0 +1,14 @@
+{
+  "color": {
+    "$type": "color",
+    "canvas": { "$value": "{color.neutral.0}", "$description": "The page behind everything." },
+    "surface": { "$value": "{color.neutral.50}", "$description": "Cards, fields and raised controls." },
+    "ink": { "$value": "{color.neutral.900}", "$description": "Primary text and icons." },
+    "ink-2": { "$value": "{color.neutral.500}", "$description": "Secondary text." },
+    "stroke": { "$value": "{color.neutral.100}", "$description": "Hairlines and field edges." },
+    "accent": { "$value": "{color.blue.600}", "$description": "The one primary action on a screen." },
+    "on-accent": { "$value": "{color.neutral.0}", "$description": "Text and icons on the accent." },
+    "danger": { "$value": "{color.red.600}", "$description": "Errors and destructive actions." },
+    "success": { "$value": "{color.green.600}", "$description": "Completed and healthy states." }
+  }
+}

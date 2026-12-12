@@ -1,0 +1,33 @@
+{
+  "id": "button",
+  "name": "Button",
+  "status": "pilot",
+  "purpose": "Starts an action. One primary button per screen; everything else is secondary.",
+  "variants": [
+    { "id": "primary", "use": "The one main action on a screen.", "tokens": { "fill": "color.accent", "label": "color.on-accent" } },
+    { "id": "secondary", "use": "Every other action.", "tokens": { "fill": "color.surface", "label": "color.ink", "edge": "color.stroke" } }
+  ],
+  "sizes": [
+    { "id": "regular", "use": "Everywhere." }
+  ],
+  "states": ["default", "hover", "pressed", "focused", "disabled", "loading"],
+  "props": [
+    { "name": "label", "type": "string", "required": true, "description": "A verb or a short verb phrase, in sentence case." },
+    { "name": "variant", "type": "primary | secondary", "required": false, "description": "Defaults to secondary." },
+    { "name": "onPressed", "type": "callback?", "required": false, "description": "Null disables the button." }
+  ],
+  "slots": [],
+  "keyboard": ["Tab focuses it; Enter and Space activate it."],
+  "accessibility": { "role": "button", "requirements": ["The label is the accessible name.", "Disabled state is announced.", "The target is at least 48 by 48 on touch."] },
+  "tokens": ["radius.md", "space.md", "space.lg", "type.label", "duration.fast"],
+  "examples": [
+    { "id": "save", "description": "Save on a settings form.", "variant": "primary", "size": "regular" }
+  ],
+  "prohibited": ["Two primary buttons on one screen.", "A button that navigates; use a link."],
+  "platforms": {
+    "flutter": { "status": "planned", "note": "Set status, path, symbol and catalogue once it is built." },
+    "web": { "status": "planned", "note": "Set status, path, symbol and catalogue once it is built." }
+  },
+  "exceptions": [],
+  "visualScenarios": []
+}

@@ -1,0 +1,5 @@
+node_modules/
+portal/dist/
+portal/.astro/
+.dart_tool/
+*.log
