@@ -1,0 +1,72 @@
+---
+// Every portal page: header with navigation, site search and theme toggle,
+// and a footer naming the exact commit the page was generated from.
+import '@fontsource/manrope/400.css';
+import '@fontsource/manrope/600.css';
+import '@fontsource/manrope/700.css';
+import '@fontsource/manrope/800.css';
+import '@fontsource/source-code-pro/400.css';
+import '../styles/portal.css';
+import { BASE, href, nav, site } from '../lib/site.mjs';
+
+interface Props {
+  title: string;
+  description?: string;
+  section?: string;
+}
+
+const { title, description, section } = Astro.props;
+const { commit, registryHash, name, repository } = site();
+---
+<!doctype html>
+<html lang="en" data-theme="dark" data-base={BASE}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="source-commit" content={commit ?? 'unknown'} />
+    {description && <meta name="description" content={description} />}
+    <title>{title} · {name} design system</title>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <a class="brand" href={href('/')}>{name} <span>design system</span></a>
+      <nav aria-label="Portal">
+        <ul class="nav">
+          {nav.map((item) => (
+            <li><a href={href(item.href)} aria-current={section === item.href ? 'page' : undefined}>{item.label}</a></li>
+          ))}
+        </ul>
+      </nav>
+      <div class="top-tools">
+        <div class="search" data-search>
+          <label class="visually-hidden" for="site-search">Search the design system</label>
+          <input
+            id="site-search"
+            type="search"
+            placeholder="Search  /"
+            autocomplete="off"
+            role="combobox"
+            aria-expanded="false"
+            aria-controls="site-search-results"
+            aria-autocomplete="list"
+            aria-keyshortcuts="/"
+          />
+          <ul id="site-search-results" class="search-results" role="listbox" aria-label="Results" hidden></ul>
+        </div>
+        <button class="toggle" type="button" data-theme-toggle aria-pressed="false">Light theme</button>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <footer>
+      Generated from the registry, tokens and contracts at commit{' '}
+      {commit && repository ? <a href={`${repository}/commit/${commit}`}><code>{commit}</code></a> : <code>{commit ?? 'unknown'}</code>}
+      · registry <code>{registryHash.slice(0, 12)}</code>.
+      Nothing on this site is hand-maintained.
+    </footer>
+    <script is:inline type="module" src={href('/scripts/chrome.js')}></script>
+  </body>
+</html>

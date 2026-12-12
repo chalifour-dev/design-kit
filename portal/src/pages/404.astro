@@ -1,0 +1,8 @@
+---
+import Page from '../layouts/Page.astro';
+import { href } from '../lib/site.mjs';
+---
+<Page title="Not found" section="" description="No page at this address.">
+  <h1>Not found</h1>
+  <p class="lede">No page at this address. <a href={href('/')}>Back to the overview</a>.</p>
+</Page>

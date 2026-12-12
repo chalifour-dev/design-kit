@@ -1,0 +1,21 @@
+---
+import Page from '../../layouts/Page.astro';
+import { href, site } from '../../lib/site.mjs';
+
+const { patterns } = site();
+---
+<Page title="Patterns" section="/patterns/" description="UX patterns and the components they use.">
+  <h1>Patterns</h1>
+  <p class="lede">How the components combine for a recurring situation. Each pattern is a contract in <code>{site().config.contracts}/patterns</code>.</p>
+  {patterns.length === 0 ? <p>No patterns are registered yet.</p> : (
+    <ul class="cards">
+      {patterns.map((p) => (
+        <li class="card">
+          <h2 class="card-title"><a href={href(`/patterns/${p.id}/`)}>{p.name}</a></h2>
+          <p>{p.contract.purpose}</p>
+          <p class="meta">{p.kind} · uses {p.components.join(', ')}</p>
+        </li>
+      ))}
+    </ul>
+  )}
+</Page>

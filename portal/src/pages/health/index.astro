@@ -1,0 +1,206 @@
+---
+// Design-system health, computed from the registry, the component sources the
+// registry should cover, and the catalogue builds. Anything not yet measured
+// says so; no figure here is estimated.
+import Page from '../../layouts/Page.astro';
+import { href, site, sourceUrl } from '../../lib/site.mjs';
+
+const { health, config } = site();
+const { flutter: f, web: w } = config.platforms;
+const platforms = [
+  ...(f ? [{ id: 'flutter', label: 'Flutter', source: `StatelessWidget and StatefulWidget classes under ${f.components}`, catalogue: 'Widgetbook' }] : []),
+  ...(w ? [{ id: 'web', label: 'Website', source: `${w.extensions.join(', ')} files under ${w.components}`, catalogue: 'Storybook' }] : []),
+];
+const screenSource: Record<string, string> = {
+  flutter: f?.router ? `the screens ${f.router} constructs` : 'no router (set platforms.flutter.router in design.config.json)',
+  web: w ? `the pages under ${w.pages}, without the ${w.specimens} catalogue` : '',
+};
+const scanned = [
+  ...(f ? [`Dart under ${[...new Set([f.app, `${f.library}/lib`])].join(' and ')}, without generated files${f.ignoreValues.length ? ` and ${f.ignoreValues.join(', ')}` : ''}`] : []),
+  ...(w ? [`${[...new Set([...w.extensions, '.css', '.ts'])].join(', ')} under ${w.source}`] : []),
+].join('; ');
+const pct = (r: { numerator: number; denominator: number; percent: number | null }) =>
+  r.percent === null ? 'no denominator' : `${r.percent}%`;
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+type Screen = { screen: string; path: string | null; template: string | null; scenarios: string[] };
+type Value = { path: string; line: number; value: string };
+type Difference = { component: string; scenario: string | null; platforms: string[]; note: string | null };
+const differenceLabel = (d: Difference) => d.scenario ?? `${d.component} (component)`;
+const differenceHref = (d: Difference) => href(`/components/${d.component}/${d.scenario ? `?scenario=${encodeURIComponent(d.scenario)}` : ''}`);
+const valueCount = platforms.reduce((n, p) => n + health.unauthorized.values[p.id].length, 0);
+const additionCount = platforms.reduce((n, p) => n + health.unauthorized.additions[p.id].length, 0);
+---
+<Page title="Health" section="/health/" description="Template, registry and scenario coverage, unauthorized values, platform differences and exceptions.">
+  <h1>Health</h1>
+  <p class="lede">
+    Computed from the repository when the portal is built. The denominator of every figure is named beside it.
+    The target is 100% on every coverage figure and zero unauthorized values, additions and undocumented differences.
+  </p>
+
+  <section aria-labelledby="templates">
+    <h2 id="templates">Template coverage</h2>
+    <p>Routed screens built on a page template: {f ? (f.templates.length ? <>{f.templates.map((t: string, i: number) => <>{i ? ' or ' : ''}<code>{t}</code></>)} in the app</> : <>none named in the app (<code>platforms.flutter.templates</code>)</>) : null}{f && w ? ', ' : ''}{w ? <>a layout from a <code>layouts/</code> directory on the website</> : null}.</p>
+    <ul class="cards">
+      {platforms.map((p) => {
+        const r = health.templateCoverage[p.id];
+        return (
+          <li class="card figure" data-metric={`templates-${p.id}`}>
+            <p class="metric">{pct(r)}</p>
+            <p><strong>{p.label}</strong>: {r.numerator} of {r.denominator}</p>
+            <p class="meta">Denominator: {screenSource[p.id]}.</p>
+          </li>
+        );
+      })}
+    </ul>
+    {platforms.map((p) => health.templateCoverage[p.id].offTemplate.length > 0 && (
+      <details>
+        <summary>{p.label}: {count(health.templateCoverage[p.id].offTemplate.length, 'screen', 'screens')} without a template</summary>
+        <ul class="plain">{health.templateCoverage[p.id].offTemplate.map((x: Screen) => <li><code>{x.screen}</code> {x.path && <a href={sourceUrl(x.path)}><code>{x.path}</code></a>}</li>)}</ul>
+      </details>
+    ))}
+  </section>
+
+  <section aria-labelledby="registry">
+    <h2 id="registry">Registry coverage</h2>
+    <p>Discovered components that have a registry contract.</p>
+    <ul class="cards">
+      {platforms.map((p) => {
+        const r = health.registryCoverage[p.id];
+        return (
+          <li class="card figure" data-metric={`registry-${p.id}`}>
+            <p class="metric">{pct(r)}</p>
+            <p><strong>{p.label}</strong>: {r.numerator} of {r.denominator}</p>
+            <p class="meta">Denominator: {p.source}.</p>
+          </li>
+        );
+      })}
+    </ul>
+    {platforms.map((p) => health.registryCoverage[p.id].unregistered.length > 0 && (
+      <details>
+        <summary>{p.label}: {health.registryCoverage[p.id].unregistered.length} components without a contract</summary>
+        <ul class="plain">{health.registryCoverage[p.id].unregistered.map((c: { symbol: string; path: string }) => <li><code>{c.symbol}</code> <a href={sourceUrl(c.path)}><code>{c.path}</code></a></li>)}</ul>
+      </details>
+    ))}
+  </section>
+
+  <section aria-labelledby="screens">
+    <h2 id="screens">Full-screen scenario coverage</h2>
+    <p>Routed screens the visual pipeline captures as a <code>screen/*</code> scenario, on a phone and a desktop, in every theme the screen has.</p>
+    <ul class="cards">
+      {platforms.map((p) => {
+        const r = health.screenCoverage[p.id];
+        return (
+          <li class="card figure" data-metric={`screens-${p.id}`}>
+            <p class="metric">{pct(r)}</p>
+            <p><strong>{p.label}</strong>: {r.numerator} of {r.denominator}, in {count(r.scenarios, 'scenario', 'scenarios')}</p>
+            <p class="meta">Denominator: {screenSource[p.id]}.</p>
+          </li>
+        );
+      })}
+    </ul>
+    {platforms.map((p) => health.screenCoverage[p.id].uncovered.length > 0 && (
+      <details>
+        <summary>{p.label}: {count(health.screenCoverage[p.id].uncovered.length, 'screen', 'screens')} without a scenario</summary>
+        <ul class="plain">{health.screenCoverage[p.id].uncovered.map((x: Screen) => <li><code>{x.screen}</code></li>)}</ul>
+      </details>
+    ))}
+  </section>
+
+  <section aria-labelledby="scenarios">
+    <h2 id="scenarios">Component scenario coverage</h2>
+    <div class="table-wrap" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Platform</th><th scope="col">Implemented components with a scenario</th><th scope="col">Scenarios listed</th><th scope="col">Rendered by the catalogue</th></tr></thead>
+        <tbody>
+          {platforms.map((p) => {
+            const s = health.scenarioCoverage[p.id];
+            return (
+              <tr data-metric={`scenarios-${p.id}`}>
+                <th scope="row">{p.label}</th>
+                <td>{s.components.numerator} of {s.components.denominator} ({pct(s.components)})</td>
+                <td>{s.scenarios}</td>
+                <td>{s.rendered === null ? `Not measured: ${p.catalogue} is not part of this build.` : `${s.rendered.numerator} of ${s.rendered.denominator} (${pct(s.rendered)})`}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="unauthorized">
+    <h2 id="unauthorized">Unauthorized values and additions</h2>
+    <p>Colour literals written outside the generated tokens, and discovered components with no registry contract.</p>
+    <ul class="cards">
+      <li class="card figure" data-metric="unauthorized-values">
+        <p class="metric">{valueCount}</p>
+        <p><strong>Values</strong>: {platforms.map((p) => `${p.label} ${health.unauthorized.values[p.id].length}`).join(', ')}</p>
+        <p class="meta">Scanned: {scanned}.</p>
+      </li>
+      <li class="card figure" data-metric="unauthorized-additions">
+        <p class="metric">{additionCount}</p>
+        <p><strong>Additions</strong>: {platforms.map((p) => `${p.label} ${health.unauthorized.additions[p.id].length}`).join(', ')}</p>
+        <p class="meta">The components listed under registry coverage.</p>
+      </li>
+    </ul>
+    {platforms.map((p) => health.unauthorized.values[p.id].length > 0 && (
+      <details>
+        <summary>{p.label}: {count(health.unauthorized.values[p.id].length, 'colour literal', 'colour literals')}</summary>
+        <ul class="plain">{health.unauthorized.values[p.id].map((v: Value) => <li><a href={`${sourceUrl(v.path)}#L${v.line}`}><code>{v.path}:{v.line}</code></a> <code>{v.value}</code></li>)}</ul>
+      </details>
+    ))}
+  </section>
+
+  <section aria-labelledby="differences">
+    <h2 id="differences">Platform differences</h2>
+    <p>
+      A component the registry implements on only one platform, or a scenario it lists for only some of the platforms that implement the component.
+      A difference is documented when the contract says why: a <code>note</code> on the scenario, or on the missing platform.
+    </p>
+    <ul class="cards">
+      <li class="card figure" data-metric="undocumented-differences">
+        <p class="metric">{health.undocumentedDifferences.length}</p>
+        <p><strong>Undocumented</strong></p>
+      </li>
+      <li class="card figure" data-metric="documented-differences">
+        <p class="metric">{health.documentedDifferences.length}</p>
+        <p><strong>Documented</strong></p>
+      </li>
+    </ul>
+    {health.undocumentedDifferences.length > 0 && (
+      <>
+        <h3>Undocumented</h3>
+        <ul class="plain">{health.undocumentedDifferences.map((d: Difference) => <li><a href={differenceHref(d)}><code>{differenceLabel(d)}</code></a>: {d.platforms.join(', ')} only</li>)}</ul>
+      </>
+    )}
+    {health.documentedDifferences.length > 0 && (
+      <>
+        <h3>Documented</h3>
+        <ul class="plain">{health.documentedDifferences.map((d: Difference) => <li><a href={differenceHref(d)}><code>{differenceLabel(d)}</code></a>: {d.platforms.join(', ')} only. {d.note}</li>)}</ul>
+      </>
+    )}
+  </section>
+
+  <section aria-labelledby="exceptions">
+    <h2 id="exceptions">Approved exceptions</h2>
+    {health.exceptions.length === 0 ? <p>None.</p> : (
+      <div class="table-wrap" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Component</th><th scope="col">Exception</th><th scope="col">File</th><th scope="col">Props</th></tr></thead>
+          <tbody>
+            {health.exceptions.map((e: { component: string; id: string; path: string; props: string[] }) => (
+              <tr><td><a href={href(`/components/${e.component}/`)}>{e.component}</a></td><th scope="row">{e.id}</th><td><a href={sourceUrl(e.path)}><code>{e.path}</code></a></td><td>{e.props.map((x) => <code>{x}</code>)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+
+  <section aria-labelledby="not-measured">
+    <h2 id="not-measured">Not measured</h2>
+    <dl>
+      {health.notMeasured.map((m: { metric: string; reason: string }) => (<><dt>{m.metric}</dt><dd>{m.reason}</dd></>))}
+    </dl>
+  </section>
+</Page>

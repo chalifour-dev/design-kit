@@ -1,0 +1,27 @@
+# One Ingress on one host. Put authentication in front of it (forward auth,
+# an identity-aware proxy) if the portal should not be public; nginx inside
+# the image trusts no request header.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: design-portal
+  namespace: design-portal
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - design.example.invalid
+      secretName: design-portal-tls
+  rules:
+    - host: design.example.invalid
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: design-portal
+                port:
+                  name: http

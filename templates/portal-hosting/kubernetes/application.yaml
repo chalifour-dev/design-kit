@@ -1,0 +1,22 @@
+# Argo CD Application for the design portal. Point repoURL and path at the
+# copy of these manifests in your repository.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: design-portal
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/OWNER/REPO.git
+    targetRevision: main
+    path: deploy/portal/kubernetes/overlays/example
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: design-portal
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

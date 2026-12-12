@@ -1,0 +1,42 @@
+---
+import Page from '../../layouts/Page.astro';
+import { href, site, sourceUrl } from '../../lib/site.mjs';
+
+export function getStaticPaths() {
+  return site().patterns.map((pattern) => ({ params: { id: pattern.id }, props: { pattern } }));
+}
+
+const { pattern } = Astro.props as { pattern: any };
+const c = pattern.contract;
+const known = new Set(site().components.map((x) => x.id));
+---
+<Page title={pattern.name} section="/patterns/" description={c.purpose}>
+  <p class="meta"><a href={href('/patterns/')}>Patterns</a> / {pattern.id}</p>
+  <h1>{pattern.name}</h1>
+  <p class="lede">{c.purpose}</p>
+  <p class="meta">Kind <span class="status">{pattern.kind}</span> · contract <a href={sourceUrl(c.path)}><code>{c.path}</code></a></p>
+
+  <section aria-labelledby="rules">
+    <h2 id="rules">Rules</h2>
+    <ol>{(c.rules ?? []).map((r: string) => <li>{r}</li>)}</ol>
+  </section>
+
+  <section aria-labelledby="components">
+    <h2 id="components">Components</h2>
+    <ul class="plain">{pattern.components.map((id: string) => <li>{known.has(id) ? <a href={href(`/components/${id}/`)}>{id}</a> : id}</li>)}</ul>
+  </section>
+
+  {c.copy?.length > 0 && (
+    <section aria-labelledby="copy">
+      <h2 id="copy">Copy</h2>
+      <ul class="plain">{c.copy.map((t: string) => <li>{t}</li>)}</ul>
+    </section>
+  )}
+
+  {c.examples?.length > 0 && (
+    <section aria-labelledby="examples">
+      <h2 id="examples">Where it is used</h2>
+      <ul class="plain">{c.examples.map((e: { path: string; description: string }) => <li><a href={sourceUrl(e.path)}><code>{e.path}</code></a>: {e.description}</li>)}</ul>
+    </section>
+  )}
+</Page>

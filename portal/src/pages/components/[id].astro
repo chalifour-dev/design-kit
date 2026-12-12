@@ -1,0 +1,242 @@
+---
+// One component, generated from its registry entry and contract file. The
+// previews embed the Flutter Widgetbook and the website Storybook rendering of
+// the same scenario; a platform without a rendering says so in words.
+import Page from '../../layouts/Page.astro';
+import { href, site, sourceUrl } from '../../lib/site.mjs';
+import { usageExamples } from '../../lib/usage.mjs';
+
+export function getStaticPaths() {
+  return site().components.map((component) => ({ params: { id: component.id }, props: { component } }));
+}
+
+const { component } = Astro.props as { component: any };
+const contract = component.contract;
+const { config, themes } = site();
+const platforms = [
+  { id: 'flutter', label: 'Flutter', catalogue: 'Widgetbook', build: config.platforms.flutter?.catalogue },
+  { id: 'web', label: 'Website', catalogue: 'Storybook', build: config.platforms.web?.catalogue },
+].filter((p) => p.id in config.platforms);
+const title = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
+// Preview URLs under the portal's base path.
+const withBase = (previews: Record<string, any>) =>
+  Object.fromEntries(Object.entries(previews).map(([p, v]) => [p, { ...v, urls: Object.fromEntries(Object.entries(v.urls).map(([t, u]) => [t, href(u as string | null)])) }]));
+const scenarios = component.scenarios.map((s: any) => ({ ...s, previews: withBase(s.previews) }));
+const first = scenarios[0];
+const examples = usageExamples(component, contract);
+const scenarioData = JSON.stringify(
+  Object.fromEntries(scenarios.map((s) => [s.id, { description: s.description, previews: s.previews }])),
+);
+const stateText: Record<string, string> = {
+  embedded: 'embedded',
+  'not-built': 'not built',
+  missing: 'not in catalogue',
+  'not-in-scenario': 'no scenario',
+};
+---
+<Page title={component.name} section="/components/" description={contract.purpose}>
+  <p class="meta"><a href={href('/components/')}>Components</a> / {component.id}</p>
+  <h1>{component.name}</h1>
+  <p class="lede">{contract.purpose}</p>
+  <p class="meta">
+    Registry status <span class="status">{component.status}</span>
+    · contract <a href={sourceUrl(contract.path)}><code>{contract.path}</code></a>
+  </p>
+
+  <section aria-labelledby="preview">
+    <h2 id="preview">Preview</h2>
+    {component.scenarios.length === 0 ? (
+      <p>This component has no visual scenarios yet, so neither catalogue renders it.</p>
+    ) : (
+      <div data-previews data-scenarios={scenarioData}>
+        <div class="controls">
+          <div>
+            <label for="scenario">Scenario</label>
+            <select id="scenario" data-scenario-select>
+              {component.scenarios.map((s) => <option value={s.id}>{s.id}</option>)}
+            </select>
+          </div>
+          <fieldset>
+            <legend>Theme</legend>
+            <div class="segmented">
+              {themes.map((t: string, i: number) => <label><input type="radio" name="preview-theme" value={t} checked={i === 0} /> {title(t)}</label>)}
+            </div>
+          </fieldset>
+          <p class="meta" data-scenario-description aria-live="polite">{first.description}</p>
+        </div>
+        <div class="platform-tabs" role="tablist" aria-label="Platform">
+          {platforms.map((p, i) => (
+            <button type="button" role="tab" id={`tab-${p.id}`} aria-controls={`preview-${p.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-tab={p.id}>{p.label}</button>
+          ))}
+        </div>
+        <div class="previews">
+          {platforms.map((p) => {
+            const preview = first.previews[p.id];
+            return (
+              <div class="preview" id={`preview-${p.id}`} role="tabpanel" aria-labelledby={`tab-${p.id}`} data-platform={p.id} data-build={site().builds[p.id].present ? 'present' : 'absent'}>
+                <div class="preview-head">
+                  <h3>{p.label} · {p.catalogue}</h3>
+                  <span class={`status status--${preview.state}`} data-state-label>{stateText[preview.state]}</span>
+                  <a href={preview.urls[themes[0]]} data-open-link hidden={preview.state !== 'embedded'}>Open in {p.catalogue}</a>
+                </div>
+                <div class="preview-body">
+                  <iframe
+                    title={`${p.label} rendering of ${first.id}`}
+                    src={preview.state === 'embedded' ? preview.urls[themes[0]] : undefined}
+                    data-src-pending
+                    hidden={preview.state !== 'embedded'}
+                    loading="lazy"
+                  ></iframe>
+                  <div class="preview-empty" data-empty="not-built" hidden={preview.state !== 'not-built'}>
+                    <strong>{p.catalogue} is not part of this build.</strong>
+                    <p>{p.build ? <>Build it into <code>{p.build}</code></> : <>Build it, set <code>platforms.{p.id}.catalogue</code> in design.config.json</>} and run <code>design portal</code> again. Nothing stands in for it.</p>
+                    <p><a href={sourceUrl(component.platforms[p.id].path ?? '')} data-source-link>Read the {p.label} source</a></p>
+                  </div>
+                  <div class="preview-empty" data-empty="missing" hidden={preview.state !== 'missing'}>
+                    <strong>{p.catalogue} has no rendering of this scenario.</strong>
+                    <p>The registry lists it for {p.label}, but the supplied {p.catalogue} build does not. The catalogue is behind the registry.</p>
+                  </div>
+                  <div class="preview-empty" data-empty="not-in-scenario" hidden={preview.state !== 'not-in-scenario'}>
+                    <strong>{p.label} does not render this scenario.</strong>
+                    <p data-not-in-scenario-text>The registry lists <code>{first.id}</code> for {first.platforms.join(' and ')} only.</p>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    )}
+  </section>
+
+  <section aria-labelledby="platforms">
+    <h2 id="platforms">Platforms</h2>
+    <div class="table-wrap" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Platform</th><th scope="col">Status</th><th scope="col">Symbol</th><th scope="col">Source</th></tr></thead>
+        <tbody>
+          {platforms.map((p) => {
+            const entry = component.platforms[p.id];
+            return (
+              <tr>
+                <th scope="row">{p.label}</th>
+                <td><span class={`status status--${entry.status}`}>{entry.status}</span>{entry.note && <p class="meta">{entry.note}</p>}</td>
+                <td>{entry.symbol ? <code>{entry.symbol}</code> : '—'}</td>
+                <td>{entry.path ? <a href={sourceUrl(entry.path)}><code>{entry.path}</code></a> : '—'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+    <h3 class="subhead">Platform exceptions</h3>
+    {component.exceptions.length === 0 ? (
+      <p>None. Every caller uses the component's variants.</p>
+    ) : (
+      <div class="table-wrap" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Exception</th><th scope="col">File</th><th scope="col">Props</th><th scope="col">Reason</th></tr></thead>
+          <tbody>
+            {(contract.exceptions ?? component.exceptions).map((e: { id: string; path: string; props: string[]; reason?: string }) => (
+              <tr><th scope="row">{e.id}</th><td><a href={sourceUrl(e.path)}><code>{e.path}</code></a></td><td>{e.props.map((p) => <code>{p}</code>)}</td><td>{e.reason ?? '—'}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+
+  <section aria-labelledby="variants">
+    <h2 id="variants">Variants, sizes and states</h2>
+    <div class="table-wrap" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Variant</th><th scope="col">Use</th><th scope="col">Tokens</th><th scope="col">Scenarios</th></tr></thead>
+        <tbody>
+          {contract.variants.map((v: { id: string; use: string; tokens?: Record<string, string | string[]> }) => (
+            <tr>
+              <th scope="row"><code>{v.id}</code></th>
+              <td>{v.use}</td>
+              <td>{Object.entries(v.tokens ?? {}).map(([role, t]) => <div><span class="meta">{role}</span> <code>{[t].flat().join(', ')}</code></div>)}</td>
+              <td>{component.scenarios.filter((s) => s.id.split('/')[1].split('-')[0] === v.id).map((s) => <div><code>{s.id}</code> <span class="meta">{s.platforms.join(', ')}</span></div>)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    {contract.sizes?.length > 0 && (
+      <ul class="plain">{contract.sizes.map((s: { id: string; use: string }) => <li><code>{s.id}</code>: {s.use}</li>)}</ul>
+    )}
+    {contract.states?.length > 0 && <p class="meta">States: {contract.states.join(', ')}</p>}
+  </section>
+
+  <section aria-labelledby="usage">
+    <h2 id="usage">Usage</h2>
+    <p>Generated from the contract's examples. A platform without the example's variant has no snippet.</p>
+    {examples.map((ex) => (
+      <div class="example">
+        <h3>{ex.id}</h3>
+        <p class="meta">{ex.description}</p>
+        <div class="two">
+          <div><p class="meta">Flutter</p>{ex.flutter ? <pre tabindex="0"><code>{ex.flutter}</code></pre> : <p>Not rendered by the Flutter implementation.</p>}</div>
+          <div><p class="meta">Website</p>{ex.web ? <pre tabindex="0"><code>{ex.web}</code></pre> : <p>The website has no <code>{contract.examples.find((e: { id: string }) => e.id === ex.id)?.variant}</code> variant.</p>}</div>
+        </div>
+      </div>
+    ))}
+  </section>
+
+  <section aria-labelledby="dos">
+    <h2 id="dos">Do and don't</h2>
+    <div class="two">
+      <div class="do">
+        <h3>Do</h3>
+        <ul class="plain">{contract.variants.map((v: { id: string; use: string }) => <li>Use <code>{v.id}</code> for: {v.use}</li>)}</ul>
+      </div>
+      <div class="dont">
+        <h3>Don't</h3>
+        <ul class="plain">{(contract.prohibited ?? []).map((p: string) => <li>{p}</li>)}</ul>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="a11y">
+    <h2 id="a11y">Accessibility and keyboard</h2>
+    <p>Role: <code>{contract.accessibility?.role}</code></p>
+    <ul class="plain">{(contract.accessibility?.requirements ?? []).map((r: string) => <li>{r}</li>)}</ul>
+    {contract.keyboard?.length > 0 && (<><h3 class="subhead">Keyboard</h3><ul class="plain">{contract.keyboard.map((k: string) => <li>{k}</li>)}</ul></>)}
+  </section>
+
+  <section aria-labelledby="props">
+    <h2 id="props">Props and slots</h2>
+    <div class="table-wrap" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Prop</th><th scope="col">Type</th><th scope="col">Required</th><th scope="col">Description</th></tr></thead>
+        <tbody>
+          {contract.props.map((p: { name: string; type: string; required?: boolean; description?: string; escapeHatch?: boolean }) => (
+            <tr><th scope="row"><code>{p.name}</code></th><td><code>{p.type}</code></td><td>{p.required ? 'yes' : 'no'}</td><td>{p.description}{p.escapeHatch && <span class="status status--missing">escape hatch</span>}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    {contract.slots?.length > 0 && <ul class="plain">{contract.slots.map((s: { name: string; description: string }) => <li><code>{s.name}</code>: {s.description}</li>)}</ul>}
+  </section>
+
+  <section aria-labelledby="tokens">
+    <h2 id="tokens">Tokens used</h2>
+    <div class="table-wrap" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Token</th><th scope="col">Custom property</th><th scope="col">Shared</th><th scope="col">Dark</th><th scope="col">Light</th></tr></thead>
+        <tbody>
+          {component.tokenValues.flatMap((t) =>
+            t.values.length === 0
+              ? [<tr><th scope="row"><code>{t.path}</code></th><td colspan="4">Not in the generated stylesheet.</td></tr>]
+              : t.values.map((v, i) => (
+                  <tr>{i === 0 && <th scope="row" rowspan={t.values.length}><code>{t.path}</code></th>}<td><code>{v.name}</code></td><td>{v.shared ?? ''}</td><td>{v.dark ?? ''}</td><td>{v.light ?? ''}</td></tr>
+                )),
+          )}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <script is:inline type="module" src={href('/scripts/previews.js')}></script>
+</Page>

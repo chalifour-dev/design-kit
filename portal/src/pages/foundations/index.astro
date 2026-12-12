@@ -1,0 +1,182 @@
+---
+// Foundations, read from the generated token stylesheet. Each theme's
+// specimens sit in a block of their own, so every theme renders at once.
+import Page from '../../layouts/Page.astro';
+import { site } from '../../lib/site.mjs';
+
+const { foundations: f, config } = site();
+const themes: string[] = f.themes;
+const title = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
+const px = (v: string) => Number.parseFloat(v);
+const maxSpace = Math.max(1, ...f.space.map((s) => px(s.value)).filter(Number.isFinite));
+const durationOf = (name: string) => f.duration.find((d) => d.label === name)?.value;
+---
+<Page title="Foundations" section="/foundations/" description="Colour, type, spacing, radii, motion and elevation tokens with their values.">
+  <h1>Foundations</h1>
+  <p class="lede">
+    Every value is read from <code>{config.tokenCss}</code>, generated from <code>{config.tokens}/src</code>.
+    Names are the CSS custom properties; the other platforms read the same values from their generated tokens.
+  </p>
+
+  {f.colors.length > 0 && (
+    <section aria-labelledby="color">
+      <h2 id="color">Colour</h2>
+      <p>Semantic roles, per theme. {title(themes[0])} is the default.</p>
+      <div class="two">
+        {themes.map((theme, i) => (
+          <div class="themed">
+            <h3>{title(theme)}</h3>
+            <ul class="swatches">
+              {f.colors.map((c) => (
+                <li class="swatch" id={i === 0 ? `color-${c.label}` : undefined}>
+                  <span class="chip" style={`background: ${c[theme]}`}></span>
+                  <span><strong>{c.label}</strong><code>{c[theme]}</code></span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  )}
+
+  {f.sharedColors.length > 0 && (
+    <section aria-labelledby="shared-color">
+      <h2 id="shared-color">Shared colours</h2>
+      <p>The same in every theme.</p>
+      <ul class="swatches">
+        {f.sharedColors.map((c) => (
+          <li class="swatch"><span class="chip" style={`background: ${c.value}`}></span><span><strong>{c.label}</strong><code>{c.value}</code></span></li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  {f.type.length > 0 && (
+    <section aria-labelledby="type">
+      <h2 id="type">Type scale</h2>
+      <div class="table-wrap" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Role</th><th scope="col">Specimen</th><th scope="col">Size</th><th scope="col">Weight</th><th scope="col">Line height</th><th scope="col">Tracking</th></tr></thead>
+          <tbody>
+            {f.type.map((t) => (
+              <tr id={`type-${t.prefix.replace(/^--/, '')}`}>
+                <th scope="row"><code>{t.prefix}</code></th>
+                <td style={`font-size: ${t['font-size']}; font-weight: ${t['font-weight']}; line-height: ${t['line-height']}; letter-spacing: ${t['letter-spacing']};${t['font-family'] ? ` font-family: ${t['font-family']};` : ''}`}>{t.label}</td>
+                <td>{t['font-size']}</td><td>{t['font-weight']}</td><td>{t['line-height']}</td><td>{t['letter-spacing']}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )}
+
+  {f.space.length > 0 && (
+    <section aria-labelledby="space">
+      <h2 id="space">Spacing</h2>
+      <div class="table-wrap" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Token</th><th scope="col">Value</th><th scope="col">Scale</th></tr></thead>
+          <tbody>
+            {f.space.map((s) => (
+              <tr><th scope="row"><code>{s.name}</code></th><td>{s.value}</td><td><div class="bar" style={`width: ${(Math.max(0, px(s.value) || 0) / maxSpace) * 100}%`}></div></td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )}
+
+  {f.radius.length > 0 && (
+    <section aria-labelledby="radius">
+      <h2 id="radius">Radii</h2>
+      <ul class="cards">
+        {f.radius.map((r) => (
+          <li class="card"><div class="radius-box" style={`border-radius: ${r.value}`}></div><p><code>{r.name}</code></p><p class="meta">{r.value}</p></li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  {(f.easing.length > 0 || f.duration.length > 0) && (
+    <section aria-labelledby="motion">
+      <h2 id="motion">Motion</h2>
+      {f.easing.length > 0 && (
+        <>
+          <p>Hover or focus a row to play its curve at its paired duration. Reduced motion holds it still.</p>
+          <div class="table-wrap" tabindex="0">
+            <table>
+              <thead><tr><th scope="col">Easing</th><th scope="col">Curve</th><th scope="col">Duration</th><th scope="col">Preview</th></tr></thead>
+              <tbody>
+                {f.easing.map((e) => {
+                  const duration = durationOf(e.label) ?? durationOf('medium') ?? f.duration[0]?.value ?? '200ms';
+                  return (
+                    <tr class="motion-row" tabindex="0">
+                      <th scope="row"><code>{e.name}</code></th><td><code>{e.value}</code></td><td>{duration}</td>
+                      <td><div class="motion-track"><span class="motion-dot" style={`transition-duration: ${duration}; transition-timing-function: ${e.value}`}></span></div></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      {f.duration.length > 0 && (
+        <>
+          <h3>Durations</h3>
+          <div class="table-wrap" tabindex="0">
+            <table>
+              <thead><tr><th scope="col">Token</th><th scope="col">Value</th></tr></thead>
+              <tbody>{f.duration.map((d) => <tr><th scope="row"><code>{d.name}</code></th><td>{d.value}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  )}
+
+  {f.elevation.length > 0 && (
+    <section aria-labelledby="elevation">
+      <h2 id="elevation">Elevation</h2>
+      <div class="two">
+        {themes.map((theme) => (
+          <div class="themed">
+            <h3>{title(theme)}</h3>
+            <ul class="swatches">
+              {f.elevation.map((e) => {
+                const value = e[theme] ?? e.shared;
+                return <li class="swatch"><span class="elevation-box" style={`box-shadow: ${value}`}></span><span><strong>{e.label}</strong><code>{value}</code></span></li>;
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  )}
+
+  {f.other.map((g) => (
+    <section aria-labelledby={`other-${g.group}`}>
+      <h2 id={`other-${g.group}`}>{g.label}</h2>
+      <div class="table-wrap" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Token</th><th scope="col">Value</th></tr></thead>
+          <tbody>{g.items.map((t) => <tr><th scope="row"><code>{t.name}</code></th><td>{t.value}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </section>
+  ))}
+
+  {f.themedOther.length > 0 && (
+    <section aria-labelledby="themed-other">
+      <h2 id="themed-other">Other themed tokens</h2>
+      <div class="table-wrap" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Token</th>{themes.map((t) => <th scope="col">{title(t)}</th>)}</tr></thead>
+          <tbody>{f.themedOther.map((t) => <tr><th scope="row"><code>{t.name}</code></th>{themes.map((th) => <td>{t[th]}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+    </section>
+  )}
+</Page>

@@ -1,0 +1,31 @@
+---
+import Page from '../../layouts/Page.astro';
+import { href, site } from '../../lib/site.mjs';
+
+const { components } = site();
+---
+<Page title="Components" section="/components/" description="Every registered component with its platform status.">
+  <h1>Components</h1>
+  <p class="lede">Every component in the registry. Filter by name, symbol or purpose.</p>
+  <div class="controls">
+    <div>
+      <label for="component-filter">Filter components</label>
+      <input id="component-filter" type="search" autocomplete="off" data-filter aria-describedby="component-count" />
+    </div>
+    <p id="component-count" class="meta" role="status" data-filter-count>{components.length} of {components.length}</p>
+  </div>
+  <ul class="cards" data-filter-list>
+    {components.map((c) => (
+      <li class="card" data-filter-text={[c.id, c.name, c.contract.purpose, c.platforms.flutter?.symbol, c.platforms.web?.symbol].join(' ').toLowerCase()}>
+        <h2 class="card-title"><a href={href(`/components/${c.id}/`)}>{c.name}</a></h2>
+        <p>{c.contract.purpose}</p>
+        <p class="meta">
+          Flutter <span class={`status status--${c.platforms.flutter.status}`}>{c.platforms.flutter.status}</span>
+          · Website <span class={`status status--${c.platforms.web.status}`}>{c.platforms.web.status}</span>
+          · {c.scenarios.length} scenarios · {c.status}
+        </p>
+      </li>
+    ))}
+  </ul>
+  <script is:inline type="module" src={href('/scripts/filter.js')}></script>
+</Page>

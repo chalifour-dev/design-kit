@@ -1,0 +1,138 @@
+// Builds the portal twice into temporary directories, once with fake
+// catalogue builds, and checks the generated pages. No Flutter, no Storybook.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const PACKAGE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// The repository the portal documents: the example (these tests run in example/).
+const ROOT = process.cwd();
+const registry = JSON.parse(readFileSync(path.join(ROOT, 'design-system/contracts/build/registry.json'), 'utf8'));
+const work = mkdtempSync(path.join(tmpdir(), 'portal-site-'));
+const env = { ...process.env, DESIGN_ROOT: ROOT, SOURCE_SHA: '0123456789abcdef0123456789abcdef01234567' };
+
+function build(out, args = []) {
+  execFileSync('node', [path.join(PACKAGE, 'scripts/build.mjs'), '--out', out, ...args], { env, stdio: 'pipe' });
+  return out;
+}
+
+function files(dir, base = dir) {
+  return readdirSync(dir).sort().flatMap((name) => {
+    const full = path.join(dir, name);
+    return statSync(full).isDirectory() ? files(full, base) : [path.relative(base, full)];
+  });
+}
+
+const digest = (dir) =>
+  Object.fromEntries(files(dir).map((f) => [f, createHash('sha256').update(readFileSync(path.join(dir, f))).digest('hex')]));
+
+// A fake Storybook that lists every web scenario except the last, and a fake
+// Widgetbook whose scenarios.json lists every flutter scenario.
+const storybook = path.join(work, 'storybook-static');
+const widgetbook = path.join(work, 'widgetbook-web');
+mkdirSync(storybook);
+mkdirSync(widgetbook);
+writeFileSync(path.join(storybook, 'iframe.html'), '<!doctype html><title>sb</title>');
+const webScenarios = registry.components.flatMap((c) => c.visualScenarios.filter((s) => s.platforms.includes('web')).map((s) => s.id));
+const omitted = webScenarios.at(-1);
+writeFileSync(
+  path.join(storybook, 'index.json'),
+  JSON.stringify({ entries: Object.fromEntries(webScenarios.slice(0, -1).map((id) => [id.replace('/', '--'), {}])) }),
+);
+writeFileSync(path.join(widgetbook, 'index.html'), '<!doctype html><base href="/"><title>wb</title>');
+writeFileSync(
+  path.join(widgetbook, 'scenarios.json'),
+  JSON.stringify({
+    theme: { dark: 'Dark', light: 'Light' },
+    scenarios: Object.fromEntries(
+      registry.components.flatMap((c) => c.visualScenarios.filter((s) => s.platforms.includes('flutter')).map((s) => [s.id, `${c.platforms.flutter.catalogue}/${s.id.split('/')[1]}`])),
+    ),
+  }),
+);
+
+const plain = build(path.join(work, 'a'), ['--storybook', 'none', '--widgetbook', 'none']);
+const again = build(path.join(work, 'b'), ['--storybook', 'none', '--widgetbook', 'none']);
+const full = build(path.join(work, 'c'), ['--storybook', storybook, '--widgetbook', widgetbook]);
+const based = build(path.join(work, 'd'), ['--base', '/kit', '--storybook', storybook, '--widgetbook', widgetbook]);
+const read = (dir, file) => readFileSync(path.join(dir, file), 'utf8');
+
+test('two builds from the same sources are byte-identical', () => {
+  assert.deepEqual(digest(plain), digest(again));
+});
+
+test('every page names the exact source commit', () => {
+  const pages = files(plain).filter((f) => f.endsWith('.html'));
+  assert.ok(pages.length >= 7);
+  for (const page of pages) assert.match(read(plain, page), new RegExp(env.SOURCE_SHA), page);
+});
+
+test('every registry component and pattern has a page; every scenario has an entry', () => {
+  for (const c of registry.components) {
+    const page = read(plain, `components/${c.id}/index.html`);
+    for (const s of c.visualScenarios) {
+      assert.match(page, new RegExp(`<option value="${s.id}"`), s.id);
+      assert.match(read(plain, 'coverage/index.html'), new RegExp(s.id.replace('/', '\\/')), s.id);
+    }
+    assert.match(read(plain, 'components/index.html'), new RegExp(`/components/${c.id}/`));
+  }
+  for (const p of registry.patterns) assert.ok(read(plain, `patterns/${p.id}/index.html`).includes(p.name));
+  const search = JSON.parse(read(plain, 'search.json'));
+  for (const c of registry.components) assert.ok(search.some((e) => e.href === `/components/${c.id}/`));
+});
+
+test('without catalogue builds no preview is embedded and each says it is not built', () => {
+  const page = read(plain, 'components/button/index.html');
+  assert.doesNotMatch(page, /<iframe[^>]*\ssrc=/);
+  assert.match(page, /Storybook is not part of this build/);
+  assert.match(page, /Widgetbook is not part of this build/);
+  assert.doesNotMatch(page, /<img/);
+});
+
+test('with catalogue builds both previews embed and the builds are copied in', () => {
+  const page = read(full, 'components/button/index.html');
+  assert.match(page, /src="\/storybook\/iframe\.html\?id=button--primary&amp;viewMode=story&amp;globals=theme:dark"/);
+  const catalogue = registry.components.find((c) => c.id === 'button').platforms.flutter.catalogue;
+  assert.ok(page.includes(`src="/widgetbook/#/?path=${catalogue}/primary&amp;theme=%7Bname%3ADark%7D&amp;preview"`));
+  assert.ok(files(full).includes('storybook/iframe.html'));
+  assert.ok(files(full).includes('widgetbook/scenarios.json'));
+  assert.match(read(full, 'widgetbook/index.html'), /<base href="\/widgetbook\/">/);
+});
+
+test('a scenario the supplied catalogue lacks is reported, not faked', () => {
+  const page = read(full, 'components/button/index.html');
+  const data = JSON.parse(page.match(/data-scenarios="([^"]*)"/)[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&'));
+  assert.equal(data[omitted].previews.web.state, 'missing');
+  const health = read(full, 'health/index.html');
+  assert.match(health, new RegExp(`${webScenarios.length - 1} of ${webScenarios.length}`));
+});
+
+test('the health page shows computed figures and names what is not measured', () => {
+  const health = read(plain, 'health/index.html');
+  assert.match(health, /Not measured: Widgetbook is not part of this build/);
+  assert.match(health, /Unauthorized values/);
+  for (const e of registry.components.flatMap((c) => c.exceptions)) assert.ok(health.includes(e.id));
+});
+
+test('under a base path every link, asset and preview carries it', () => {
+  const page = read(based, 'components/button/index.html');
+  assert.match(page, /<html[^>]*data-base="\/kit"/);
+  assert.match(page, /href="\/kit\/components\/"/);
+  assert.match(page, /src="\/kit\/storybook\/iframe\.html\?id=button--primary/);
+  assert.doesNotMatch(page, /(href|src)="\/(?!kit\/)[a-z_]/);
+  for (const f of files(based).filter((x) => x.endsWith('.html') && !x.startsWith('storybook/') && !x.startsWith('widgetbook/'))) {
+    assert.doesNotMatch(read(based, f), /(href|src)="\/(?!kit\/)[a-z_]/, f);
+  }
+  assert.match(read(based, 'widgetbook/index.html'), /<base href="\/kit\/widgetbook\/">/);
+});
+
+test('the overview names the repository from design.config.json', () => {
+  assert.match(read(plain, 'index.html'), /<h1>Example design system<\/h1>/);
+  assert.match(read(plain, 'index.html'), /<title>Overview · Example design system<\/title>/);
+});
+
+export { full, plain };

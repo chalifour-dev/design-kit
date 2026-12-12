@@ -1,0 +1,50 @@
+---
+// Component × platform × scenario, straight from the registry and the
+// catalogue builds this portal was assembled with.
+import Page from '../../layouts/Page.astro';
+import { href, site } from '../../lib/site.mjs';
+
+const { components, builds, config } = site();
+const platforms = [
+  { id: 'flutter', label: 'Flutter' },
+  { id: 'web', label: 'Website' },
+].filter((p) => p.id in config.platforms);
+const cell: Record<string, string> = {
+  embedded: 'rendered',
+  'not-built': 'listed, catalogue not built',
+  missing: 'listed, not in catalogue',
+  'not-in-scenario': 'not listed',
+};
+---
+<Page title="Coverage" section="/coverage/" description="Every component and visual scenario by platform.">
+  <h1>Coverage</h1>
+  <p class="lede">
+    Each row is a registry visual scenario. A cell says whether the registry lists the scenario for that platform and,
+    when the catalogue is part of this build, whether the catalogue renders it.
+    {platforms.map((p) => `${p.id === 'flutter' ? 'Widgetbook' : 'Storybook'} ${builds[p.id].present ? 'is' : 'is not'} in this build.`).join(' ')}
+  </p>
+  <div class="table-wrap" tabindex="0">
+    <table>
+      <caption class="visually-hidden">Scenario coverage by platform</caption>
+      <thead>
+        <tr><th scope="col">Component</th><th scope="col">Scenario</th>{platforms.map((p) => <th scope="col">{p.label}</th>)}</tr>
+      </thead>
+      <tbody>
+        {components.flatMap((c) => [
+          <tr>
+            <th scope="row"><a href={href(`/components/${c.id}/`)}>{c.name}</a></th>
+            <td class="meta">Implementation</td>
+            {platforms.map((p) => <td><span class={`status status--${c.platforms[p.id].status}`}>{c.platforms[p.id].status}</span></td>)}
+          </tr>,
+          ...c.scenarios.map((s) => (
+            <tr>
+              <td></td>
+              <th scope="row"><a href={href(`/components/${c.id}/?scenario=${encodeURIComponent(s.id)}`)}><code>{s.id}</code></a></th>
+              {platforms.map((p) => <td><span class={`status status--${s.previews[p.id].state}`}>{cell[s.previews[p.id].state]}</span></td>)}
+            </tr>
+          )),
+        ])}
+      </tbody>
+    </table>
+  </div>
+</Page>

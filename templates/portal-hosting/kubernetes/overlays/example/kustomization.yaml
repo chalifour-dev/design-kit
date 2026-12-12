@@ -1,0 +1,23 @@
+# Pins the deployed image tag and the real host. Copy it per environment,
+# and have CI write newTag after each image push.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+images:
+  - name: ghcr.io/OWNER/design-portal
+    newTag: REPLACE_WITH_THE_IMAGE_TAG
+
+patches:
+  - target:
+      kind: Ingress
+      name: design-portal
+    patch: |
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: design.example.com
+      - op: replace
+        path: /spec/rules/0/host
+        value: design.example.com

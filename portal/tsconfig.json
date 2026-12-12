@@ -1,0 +1,8 @@
+{
+  "extends": "astro/tsconfigs/base",
+  "include": [".astro/types.d.ts", "src/**/*"],
+  "exclude": ["dist"],
+  // The model is plain JSON from the registry and contracts, whose schemas
+  // define it; pages read it without TypeScript types of their own.
+  "compilerOptions": { "allowJs": true, "checkJs": false, "noImplicitAny": false }
+}

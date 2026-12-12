@@ -1,0 +1,78 @@
+# The design-system portal: static files served by nginx, the Storybook and
+# Widgetbook builds included. The whole app is the image; git is the source.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: design-portal
+  namespace: design-portal
+  labels:
+    app.kubernetes.io/name: design-portal
+    app.kubernetes.io/instance: design-portal
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: design-portal
+      app.kubernetes.io/instance: design-portal
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: design-portal
+        app.kubernetes.io/instance: design-portal
+    spec:
+      # For a private image, add an imagePullSecrets entry here.
+      containers:
+        - name: portal
+          # The tag is pinned in the overlay -- never :latest.
+          image: ghcr.io/OWNER/design-portal
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            runAsNonRoot: true
+            # nginx:alpine uses the named user `nginx` (uid/gid 101).
+            runAsUser: 101
+            runAsGroup: 101
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          # readOnlyRootFilesystem: nginx still needs somewhere to write its
+          # temp/cache files (/var/cache/nginx) and pid file (/run, which
+          # /var/run links to). Without these it exits with
+          # mkdir() "/var/cache/nginx/client_temp" failed (30: Read-only file system).
+          volumeMounts:
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+            - name: nginx-run
+              mountPath: /run
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: nginx-cache
+          emptyDir: {}
+        - name: nginx-run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
