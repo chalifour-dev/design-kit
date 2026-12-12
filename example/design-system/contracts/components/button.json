@@ -1,0 +1,139 @@
+{
+  "id": "button",
+  "name": "Button",
+  "status": "pilot",
+  "purpose": "Starts an action. One primary button per screen; everything else is secondary.",
+  "variants": [
+    {
+      "id": "primary",
+      "use": "The one main action on a screen.",
+      "tokens": {
+        "fill": "color.accent",
+        "label": "color.on-accent"
+      }
+    },
+    {
+      "id": "secondary",
+      "use": "Every other action.",
+      "tokens": {
+        "fill": "color.surface",
+        "label": "color.ink",
+        "edge": "color.stroke"
+      }
+    }
+  ],
+  "sizes": [
+    {
+      "id": "regular",
+      "use": "Everywhere."
+    }
+  ],
+  "states": [
+    "default",
+    "hover",
+    "pressed",
+    "focused",
+    "disabled",
+    "loading"
+  ],
+  "props": [
+    {
+      "name": "label",
+      "type": "string",
+      "required": true,
+      "description": "A verb or a short verb phrase, in sentence case."
+    },
+    {
+      "name": "variant",
+      "type": "primary | secondary",
+      "required": false,
+      "description": "Defaults to secondary."
+    },
+    {
+      "name": "onPressed",
+      "type": "callback?",
+      "required": false,
+      "description": "Null disables the button."
+    },
+    {
+      "name": "padding",
+      "type": "EdgeInsets?",
+      "required": false,
+      "description": "Replaces the padding. Only for a button inside a dense toolbar.",
+      "escapeHatch": true
+    }
+  ],
+  "slots": [],
+  "keyboard": [
+    "Tab focuses it; Enter and Space activate it."
+  ],
+  "accessibility": {
+    "role": "button",
+    "requirements": [
+      "The label is the accessible name.",
+      "Disabled state is announced.",
+      "The target is at least 48 by 48 on touch."
+    ]
+  },
+  "tokens": [
+    "radius.md",
+    "space.md",
+    "space.lg",
+    "type.label",
+    "duration.fast"
+  ],
+  "examples": [
+    {
+      "id": "save",
+      "description": "Save on a settings form.",
+      "variant": "primary",
+      "size": "regular"
+    }
+  ],
+  "prohibited": [
+    "Two primary buttons on one screen.",
+    "A button that navigates; use a link."
+  ],
+  "platforms": {
+    "flutter": {
+      "status": "implemented",
+      "path": "flutter/lib/src/components/app_button.dart",
+      "symbol": "AppButton",
+      "catalogue": "controls/appbutton"
+    },
+    "web": {
+      "status": "implemented",
+      "path": "web/src/components/Button.html",
+      "symbol": "Button",
+      "catalogue": "/design/#button"
+    }
+  },
+  "exceptions": [
+    {
+      "id": "toolbar",
+      "path": "flutter/lib/toolbar.dart",
+      "props": [
+        "padding"
+      ],
+      "reason": "The toolbar is denser than any size the contract has."
+    }
+  ],
+  "visualScenarios": [
+    {
+      "id": "button/primary",
+      "description": "The primary button with a short label.",
+      "platforms": [
+        "flutter",
+        "web"
+      ]
+    },
+    {
+      "id": "button/secondary",
+      "description": "A secondary button beside it.",
+      "platforms": [
+        "web"
+      ],
+      "note": "The Flutter specimen is not written yet."
+    }
+  ]
+}

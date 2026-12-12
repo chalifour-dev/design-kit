@@ -1,0 +1,10 @@
+body { margin: 0; background: var(--ds-color-canvas); color: var(--ds-color-ink); font-family: system-ui, sans-serif; font-size: var(--ds-type-body-font-size); line-height: var(--ds-type-body-line-height); }
+main { padding: var(--ds-space-xl); }
+h1 { font-size: var(--ds-type-title-font-size); font-weight: var(--ds-type-title-font-weight); line-height: var(--ds-type-title-line-height); margin: 0 0 var(--ds-space-md); }
+p { color: var(--ds-color-ink-2); margin: 0 0 var(--ds-space-lg); }
+.button { min-height: 48px; padding: var(--ds-space-md) var(--ds-space-lg); border-radius: var(--ds-radius-md); font: inherit; font-size: var(--ds-type-label-font-size); font-weight: var(--ds-type-label-font-weight); border: 1px solid transparent; }
+.button--primary { background: var(--ds-color-accent); color: var(--ds-color-on-accent); }
+.button--secondary { background: var(--ds-color-surface); color: var(--ds-color-ink); border-color: var(--ds-color-stroke); }
+.themes { display: grid; gap: var(--ds-space-xl); }
+.theme { background: var(--ds-color-canvas); color: var(--ds-color-ink); padding: var(--ds-space-lg); }
+.specimen { display: inline-block; padding: var(--ds-space-sm); }

@@ -1,0 +1,12 @@
+{
+  "space": {
+    "$type": "dimension",
+    "$description": "Gaps and padding.",
+    "xs": { "$value": "{size.4}" },
+    "sm": { "$value": "{size.8}" },
+    "md": { "$value": "{size.12}" },
+    "lg": { "$value": "{size.16}" },
+    "xl": { "$value": "{size.24}" },
+    "xxl": { "$value": "{size.32}" }
+  }
+}

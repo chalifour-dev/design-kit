@@ -1,0 +1,39 @@
+{
+  "name": "Example",
+  "tokens": "design-system/tokens",
+  "contracts": "design-system/contracts",
+  "themes": [
+    "dark",
+    "light"
+  ],
+  "cssPrefix": "ds",
+  "platforms": {
+    "flutter": {
+      "project": "flutter",
+      "library": "flutter",
+      "tokens": "flutter/lib/src/theme/tokens.g.dart",
+      "components": "flutter/lib/src/components",
+      "app": "flutter/lib",
+      "scenarios": "flutter/test/visual/visual_scenarios_test.dart",
+      "uiPaths": [
+        "flutter/lib/"
+      ]
+    },
+    "web": {
+      "project": "web",
+      "build": "node web/build.mjs",
+      "dist": "web/dist",
+      "specimens": "/design/",
+      "scenarios": "web/visual/screens.mjs",
+      "components": "web/src/components",
+      "pages": "web/src/pages",
+      "source": "web/src",
+      "uiPaths": [
+        "web/src/"
+      ],
+      "extensions": [
+        ".html"
+      ]
+    }
+  }
+}

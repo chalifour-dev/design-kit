@@ -1,0 +1,17 @@
+{
+  "type": {
+    "$type": "typography",
+    "title": {
+      "$value": { "fontSize": "{size.20}", "fontWeight": "{font-weight.semibold}", "lineHeight": "{line-height.tight}", "letterSpacing": "{tracking.tight}" },
+      "$description": "Page and section titles."
+    },
+    "body": {
+      "$value": { "fontSize": "{size.16}", "fontWeight": "{font-weight.regular}", "lineHeight": "{line-height.normal}", "letterSpacing": "{tracking.normal}" },
+      "$description": "Running text."
+    },
+    "label": {
+      "$value": { "fontSize": "{size.14}", "fontWeight": "{font-weight.semibold}", "lineHeight": "{line-height.tight}", "letterSpacing": "{tracking.normal}" },
+      "$description": "Buttons and field labels."
+    }
+  }
+}

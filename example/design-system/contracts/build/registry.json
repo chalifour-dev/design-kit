@@ -1,0 +1,80 @@
+{
+  "generated": "GENERATED FILE. DO NOT EDIT. Change design-system/contracts and run `design generate`.",
+  "sourceHash": "1a01abc725ad95493202e466cba95e728866ed25f82c92e847138225b845142b",
+  "components": [
+    {
+      "id": "button",
+      "name": "Button",
+      "status": "pilot",
+      "contract": "design-system/contracts/components/button.json",
+      "variants": [
+        "primary",
+        "secondary"
+      ],
+      "sizes": [
+        "regular"
+      ],
+      "props": [
+        "label",
+        "variant",
+        "onPressed",
+        "padding"
+      ],
+      "escapeHatches": [
+        "padding"
+      ],
+      "platforms": {
+        "flutter": {
+          "status": "implemented",
+          "path": "flutter/lib/src/components/app_button.dart",
+          "symbol": "AppButton",
+          "catalogue": "controls/appbutton"
+        },
+        "web": {
+          "status": "implemented",
+          "path": "web/src/components/Button.html",
+          "symbol": "Button",
+          "catalogue": "/design/#button"
+        }
+      },
+      "visualScenarios": [
+        {
+          "id": "button/primary",
+          "description": "The primary button with a short label.",
+          "platforms": [
+            "flutter",
+            "web"
+          ]
+        },
+        {
+          "id": "button/secondary",
+          "description": "A secondary button beside it.",
+          "platforms": [
+            "web"
+          ],
+          "note": "The Flutter specimen is not written yet."
+        }
+      ],
+      "exceptions": [
+        {
+          "id": "toolbar",
+          "path": "flutter/lib/toolbar.dart",
+          "props": [
+            "padding"
+          ]
+        }
+      ]
+    }
+  ],
+  "patterns": [
+    {
+      "id": "one-primary-action",
+      "name": "One primary action",
+      "kind": "forms",
+      "contract": "design-system/contracts/patterns/one-primary-action.json",
+      "components": [
+        "button"
+      ]
+    }
+  ]
+}

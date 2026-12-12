@@ -1,0 +1,63 @@
+/* GENERATED FILE. DO NOT EDIT. */
+/* Source: design-system/tokens/src. Regenerate with `design generate`. */
+/* Source hash: cbd2a744d7647e336b9cd895e05a2dbd0012bf319695a4baae9b972c35407619 */
+
+/* Shared by every theme. */
+:root {
+  --ds-duration-fast: 120ms;
+  --ds-duration-medium: 220ms;
+  --ds-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ds-radius-sm: 4px;
+  --ds-radius-md: 8px;
+  --ds-radius-full: 999px;
+  --ds-space-xs: 4px;
+  --ds-space-sm: 8px;
+  --ds-space-md: 12px;
+  --ds-space-lg: 16px;
+  --ds-space-xl: 24px;
+  --ds-space-xxl: 32px;
+  --ds-type-title-font-size: 20px;
+  --ds-type-title-font-weight: 600;
+  --ds-type-title-line-height: 1.25;
+  --ds-type-title-letter-spacing: -0.01em;
+  --ds-type-body-font-size: 16px;
+  --ds-type-body-font-weight: 400;
+  --ds-type-body-line-height: 1.5;
+  --ds-type-body-letter-spacing: 0em;
+  --ds-type-label-font-size: 14px;
+  --ds-type-label-font-weight: 600;
+  --ds-type-label-line-height: 1.25;
+  --ds-type-label-letter-spacing: 0em;
+}
+
+/* Dark is the default theme. */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ds-color-canvas: #0C0E10;
+  --ds-color-surface: #16191D;
+  --ds-color-ink: #F5F6F7;
+  --ds-color-ink-2: #B4B9C0;
+  --ds-color-stroke: #3A3F47;
+  --ds-color-accent: #5AA2FF;
+  --ds-color-on-accent: #0C0E10;
+  --ds-color-danger: #FF7A7A;
+  --ds-color-success: #4FD18B;
+  --ds-color-scrim: #00000099;
+  --ds-elevation-floating: 0px 1px 2px 0px #00000066, 0px 12px 32px -10px #000000A6;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --ds-color-canvas: #FFFFFF;
+  --ds-color-surface: #F5F6F7;
+  --ds-color-ink: #16191D;
+  --ds-color-ink-2: #6B727D;
+  --ds-color-stroke: #E8EAED;
+  --ds-color-accent: #1F5FD1;
+  --ds-color-on-accent: #FFFFFF;
+  --ds-color-danger: #C62828;
+  --ds-color-success: #1B7F4B;
+  --ds-color-scrim: #09090B66;
+  --ds-elevation-floating: 0px 1px 2px 0px #09090B0F, 0px 12px 32px -10px #09090B2E;
+}

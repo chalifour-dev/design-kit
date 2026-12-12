@@ -1,0 +1,21 @@
+{
+  "id": "one-primary-action",
+  "name": "One primary action",
+  "kind": "forms",
+  "purpose": "A screen leads with one main action.",
+  "rules": [
+    "One primary button per screen; every other action is secondary."
+  ],
+  "components": [
+    "button"
+  ],
+  "copy": [
+    "Name the action with a verb: Save, Send, Get started."
+  ],
+  "examples": [
+    {
+      "path": "web/src/pages/index.html",
+      "description": "The home page leads with Get started."
+    }
+  ]
+}

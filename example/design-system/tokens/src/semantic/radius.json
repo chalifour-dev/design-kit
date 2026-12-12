@@ -1,0 +1,8 @@
+{
+  "radius": {
+    "$type": "dimension",
+    "sm": { "$value": "{size.4}", "$description": "Small controls and chips." },
+    "md": { "$value": "{size.8}", "$description": "Buttons, fields and cards." },
+    "full": { "$value": "{size.999}", "$description": "Pills and round controls." }
+  }
+}
