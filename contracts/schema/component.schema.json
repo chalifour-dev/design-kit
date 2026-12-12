@@ -1,0 +1,147 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/noahchalifour/design-kit/schema/component.schema.json",
+  "title": "Component contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "status", "purpose", "variants", "sizes", "states", "props", "slots", "keyboard", "accessibility", "tokens", "examples", "prohibited", "platforms", "exceptions", "visualScenarios"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "name": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["pilot", "stable", "deprecated"] },
+    "purpose": { "type": "string", "minLength": 1 },
+    "variants": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "use", "tokens"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "use": { "type": "string", "minLength": 1 },
+          "tokens": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                { "$ref": "#/definitions/tokenRef" },
+                { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/tokenRef" } }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "sizes": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "use"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "use": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "states": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["default", "hover", "pressed", "focused", "disabled", "loading", "selected", "error"] } },
+    "props": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["name", "type", "required", "description"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+          "type": { "type": "string", "minLength": 1 },
+          "required": { "type": "boolean" },
+          "description": { "type": "string", "minLength": 1 },
+          "escapeHatch": { "type": "boolean" }
+        }
+      }
+    },
+    "slots": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["name", "description"],
+        "properties": { "name": { "type": "string" }, "description": { "type": "string" } }
+      }
+    },
+    "keyboard": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "accessibility": {
+      "type": "object", "additionalProperties": false,
+      "required": ["role", "requirements"],
+      "properties": {
+        "role": { "type": "string" },
+        "requirements": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+      }
+    },
+    "tokens": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/tokenRef" } },
+    "examples": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "description"],
+        "properties": { "id": { "type": "string" }, "description": { "type": "string" }, "variant": { "type": "string" }, "size": { "type": "string" } }
+      }
+    },
+    "prohibited": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+    "platforms": {
+      "type": "object", "additionalProperties": false,
+      "required": ["flutter", "web"],
+      "properties": {
+        "flutter": { "$ref": "#/definitions/platform" },
+        "web": { "$ref": "#/definitions/platform" }
+      }
+    },
+    "exceptions": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "path", "props", "reason"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "path": { "type": "string" },
+          "props": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "reason": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "visualScenarios": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "description", "platforms"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$" },
+          "description": { "type": "string" },
+          "platforms": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["flutter", "web"] } },
+          "note": { "type": "string", "minLength": 1, "description": "Why the scenario is missing from a platform that implements the component. Without it the difference counts as undocumented on the portal's health page." }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "tokenRef": { "type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$" },
+    "platform": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["status", "path", "symbol", "catalogue"],
+          "properties": {
+            "status": { "const": "implemented" },
+            "path": { "type": "string" },
+            "symbol": { "type": "string" },
+            "catalogue": {
+              "type": "string",
+              "description": "Where the platform's catalogue shows the component: on flutter the Widgetbook component path (<folder>/<component>), on web the specimen page anchor."
+            }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["status"],
+          "properties": { "status": { "enum": ["planned", "not-applicable"] }, "note": { "type": "string" } }
+        }
+      ]
+    }
+  }
+}
