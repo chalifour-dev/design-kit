@@ -61,13 +61,18 @@ process.env.PORTAL_WIDGETBOOK_DIR = widgetbook ?? '';
 // Astro moves its prerendered files into outDir with rename(), which fails
 // across filesystems (EXDEV) when --out is on another device, such as a tmpfs
 // /tmp. So it always builds inside the package and the result is copied out.
+// It stages prerendered files under the working directory's .astro, so the
+// build runs from the package too.
 mkdirSync(path.join(PACKAGE, '.astro'), { recursive: true });
 const staging = mkdtempSync(path.join(PACKAGE, '.astro', 'build-'));
+const cwd = process.cwd();
 try {
+  process.chdir(PACKAGE);
   await build({ root: PACKAGE, outDir: staging, logLevel: process.env.PORTAL_LOG ?? 'warn' });
   rmSync(out, { recursive: true, force: true });
   cpSync(staging, out, { recursive: true });
 } finally {
+  process.chdir(cwd);
   rmSync(staging, { recursive: true, force: true });
 }
 
