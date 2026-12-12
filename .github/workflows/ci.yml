@@ -1,0 +1,43 @@
+# The kit's own tests: the CLI, tokens, contracts, visual compare and
+# capture, the portal, the Dart capture package, and the end-to-end run of
+# `design init` in a fresh project.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - run: node cli/bin/design.mjs setup --with-deps
+      - run: pnpm test
+      - run: pnpm lint:portal
+        env:
+          DESIGN_ROOT: ${{ github.workspace }}/example
+      - run: pnpm test:e2e
+
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Analyze the capture package
+        working-directory: flutter
+        run: flutter pub get && flutter analyze

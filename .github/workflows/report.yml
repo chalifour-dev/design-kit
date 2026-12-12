@@ -1,0 +1,202 @@
+# Reusable: the design report. Call it from a `workflow_run` workflow that
+# follows the caller's design gate (templates/init/workflows/design-report.yml):
+#
+#   on:
+#     workflow_run:
+#       workflows: [Design gate]
+#       types: [completed]
+#   jobs:
+#     report:
+#       uses: noahchalifour/design-kit/.github/workflows/report.yml@v0.1.0
+#       secrets: inherit
+#
+# It compares the gate's captures, keeps the report (an Actions artifact by
+# default, or an S3-compatible bucket), updates one comment on the pull
+# request and sets the `visual-report` commit status.
+#
+# `workflow_run` runs from the default branch, never from the pull request,
+# so a pull request that edits the comparison, the classification or the
+# caller cannot change its own report. The pull request's commits and
+# artifacts are read as data; none of its code runs.
+#
+# Caller permissions: contents: read, actions: read, pull-requests: write,
+# statuses: write.
+name: Design report
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        type: string
+        default: ubuntu-latest
+      node-version:
+        type: string
+        default: '22'
+      install:
+        description: Command that installs the JavaScript dependencies. Default detects pnpm, yarn or npm.
+        type: string
+        default: ''
+      s3-endpoint:
+        description: S3-compatible endpoint to upload the report to. Leave empty to keep it as an Actions artifact.
+        type: string
+        default: ''
+      s3-bucket:
+        type: string
+        default: ''
+      s3-region:
+        type: string
+        default: us-east-1
+      s3-public-url:
+        description: Public URL the bucket is served from; the report is linked at <url>/<pr>/<head sha>/index.html.
+        type: string
+        default: ''
+    secrets:
+      DESIGN_KIT_TOKEN:
+        required: false
+      DESIGN_REPORTS_ACCESS_KEY:
+        required: false
+      DESIGN_REPORTS_SECRET_KEY:
+        required: false
+
+jobs:
+  report:
+    if: >-
+      github.event.workflow_run.event == 'pull_request'
+      && github.event.workflow_run.conclusion != 'cancelled'
+      && github.event.workflow_run.pull_requests[0] != null
+    runs-on: ${{ inputs.runs-on }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DESIGN_KIT_TOKEN: ${{ secrets.DESIGN_KIT_TOKEN }}
+      INSTALL: ${{ inputs.install }}
+      PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+      BASE: ${{ github.event.workflow_run.pull_requests[0].base.sha }}
+      HEAD: ${{ github.event.workflow_run.head_sha }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_URL: ${{ github.event.workflow_run.html_url }}
+      GATE: ${{ github.event.workflow_run.conclusion }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - name: Install
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${DESIGN_KIT_TOKEN:-}" ]; then
+            for from in "https://github.com/" "ssh://git@github.com/" "git@github.com:"; do
+              git config --global --add url."https://x-access-token:${DESIGN_KIT_TOKEN}@github.com/".insteadOf "$from"
+            done
+          fi
+          if [ -n "$INSTALL" ]; then sh -c "$INSTALL"
+          elif [ -f pnpm-lock.yaml ]; then corepack enable && pnpm install --frozen-lockfile
+          elif [ -f yarn.lock ]; then corepack enable && yarn install --immutable
+          elif [ -f package-lock.json ]; then npm ci
+          else npm install --no-audit --no-fund; fi
+          kit=$(node_modules/.bin/design kit --json | node -pe 'JSON.parse(require("fs").readFileSync(0, "utf8")).dir')
+          echo "KIT=$kit" >> "$GITHUB_ENV"
+      - name: Classify
+        shell: bash
+        run: |
+          set -o pipefail
+          git fetch --no-tags origin "$HEAD"
+          node_modules/.bin/design affected --json --base "$BASE" --head "$HEAD" > "$RUNNER_TEMP/affected.json"
+          echo "VISUAL=$(node "$KIT/visual/scripts/comment.mjs" --visual-required "$RUNNER_TEMP/affected.json")" >> "$GITHUB_ENV"
+      - name: Download captures and lint logs
+        shell: bash
+        run: |
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'visual-*-base' --dir "$RUNNER_TEMP/base-parts" || true
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'visual-*-head' --dir "$RUNNER_TEMP/head-parts" || true
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'lint-*' --dir "$RUNNER_TEMP/lint-parts" || true
+          # Each artifact downloads into its own directory; merge them.
+          for side in base head lint; do
+            mkdir -p "$RUNNER_TEMP/$side"
+            for part in "$RUNNER_TEMP/$side-parts"/*/; do [ -d "$part" ] && cp -R "$part". "$RUNNER_TEMP/$side/"; done
+          done
+      - name: Compare
+        if: env.VISUAL == 'true'
+        shell: bash
+        run: |
+          # A base from before the kit was adopted has no captures.
+          no_base=false
+          git show "$BASE:package.json" 2>/dev/null | grep -q '"@noahchalifour/design-kit"' || no_base=true
+          # The policy digest names the comparison code: the kit's version.
+          node "$KIT/visual/scripts/compare.mjs" \
+            --base "$RUNNER_TEMP/base" --head "$RUNNER_TEMP/head" --out "$RUNNER_TEMP/report" \
+            --pr "$PR" --base-sha "$BASE" --head-sha "$HEAD" --no-base "$no_base" \
+            --policy-digest "$(node_modules/.bin/design kit --json | node -pe 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')" \
+            || true
+      - name: Keep the report as an artifact
+        id: artifact
+        if: env.VISUAL == 'true' && inputs.s3-endpoint == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-report-${{ github.event.workflow_run.pull_requests[0].number }}
+          path: ${{ runner.temp }}/report
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Link the artifact
+        if: steps.artifact.outputs.artifact-url != ''
+        shell: bash
+        env:
+          URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: echo "REPORT_ARTIFACT=$URL" >> "$GITHUB_ENV"
+      - name: Publish to S3
+        if: env.VISUAL == 'true' && inputs.s3-endpoint != ''
+        shell: bash
+        env:
+          ACCESS_KEY: ${{ secrets.DESIGN_REPORTS_ACCESS_KEY }}
+          SECRET_KEY: ${{ secrets.DESIGN_REPORTS_SECRET_KEY }}
+          ENDPOINT: ${{ inputs.s3-endpoint }}
+          BUCKET: ${{ inputs.s3-bucket }}
+          REGION: ${{ inputs.s3-region }}
+          PUBLIC: ${{ inputs.s3-public-url }}
+        run: |
+          set -euo pipefail
+          [ -f "$RUNNER_TEMP/report/report.json" ] || exit 0
+          cd "$RUNNER_TEMP/report"
+          prefix="$PR/$HEAD"
+          # The keys go in a curl config file, not the command line, where
+          # `ps` would show them.
+          (umask 077; printf 'user = "%s:%s"\n' "$ACCESS_KEY" "$SECRET_KEY" > "$RUNNER_TEMP/s3.curl")
+          find . -type f | sed 's|^\./||' | while read -r file; do
+            case "$file" in
+              *.png) type=image/png ;;
+              *.html) type='text/html; charset=utf-8' ;;
+              *.json) type=application/json ;;
+              *) type=text/plain ;;
+            esac
+            curl --silent --show-error --fail-with-body --retry 3 --retry-all-errors \
+              --config "$RUNNER_TEMP/s3.curl" --aws-sigv4 "aws:amz:${REGION}:s3" \
+              -H "Content-Type: $type" --upload-file "$file" "${ENDPOINT%/}/$BUCKET/$prefix/$file"
+          done
+          rm "$RUNNER_TEMP/s3.curl"
+          echo "REPORT_URL=${PUBLIC%/}/$prefix" >> "$GITHUB_ENV"
+          echo "REPORT_INDEX=${PUBLIC%/}/$prefix/index.html" >> "$GITHUB_ENV"
+      - name: Comment and status
+        shell: bash
+        run: |
+          set -euo pipefail
+          node "$KIT/visual/scripts/comment.mjs" \
+            --affected "$RUNNER_TEMP/affected.json" --gate "$GATE" --run-url "$RUN_URL" \
+            --repo "$GITHUB_REPOSITORY" --report "$RUNNER_TEMP/report/report.json" \
+            --report-url "${REPORT_URL:-}" --report-artifact "${REPORT_ARTIFACT:-}" --logs "$RUNNER_TEMP/lint" \
+            --out "$RUNNER_TEMP/status.json" > "$RUNNER_TEMP/comment.md"
+          cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
+          # One comment per pull request, found by its marker and edited in place.
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- design-gate -->")))][0].id // empty')
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          fi
+          state=$(node -p "require('$RUNNER_TEMP/status.json').state")
+          description=$(node -p "require('$RUNNER_TEMP/status.json').description")
+          target="${REPORT_INDEX:-${REPORT_ARTIFACT:-$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID}}"
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD" -f context=visual-report -f state="$state" \
+            -f description="$description" -f target_url="$target" > /dev/null

@@ -1,0 +1,121 @@
+# Reusable: builds the design portal and publishes it to GitHub Pages.
+#
+#   jobs:
+#     portal:
+#       uses: noahchalifour/design-kit/.github/workflows/portal.yml@v0.1.0
+#       secrets: inherit
+#       with:
+#         deploy: ${{ github.event_name == 'push' }}
+#
+# The portal (foundations, components, patterns, coverage and health) is
+# generated from the registry and tokens. Every run keeps it as the
+# `design-portal` artifact; with `deploy` it also goes to Pages, under the
+# Pages site's base path. Turn Pages on with "GitHub Actions" as the source.
+#
+# Caller permissions: contents: read, and for deploy pages: write and
+# id-token: write.
+#
+# To host it elsewhere, skip `deploy` and serve the artifact, or use the
+# nginx image and Kubernetes manifests in templates/portal-hosting.
+name: Design portal
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        type: string
+        default: ubuntu-latest
+      node-version:
+        type: string
+        default: '22'
+      install:
+        description: Command that installs the JavaScript dependencies. Default detects pnpm, yarn or npm.
+        type: string
+        default: ''
+      catalogues:
+        description: Command that builds the Storybook or Widgetbook catalogues into the directories design.config.json names (platforms.<p>.catalogue), so the portal embeds them.
+        type: string
+        default: ''
+      flutter-version:
+        description: Set to set up Flutter before `catalogues` runs (a Widgetbook build). Use `stable` for the latest.
+        type: string
+        default: ''
+      deploy:
+        description: Publish to GitHub Pages.
+        type: boolean
+        default: false
+    secrets:
+      DESIGN_KIT_TOKEN:
+        required: false
+    outputs:
+      url:
+        description: The Pages URL, when deployed.
+        value: ${{ jobs.deploy.outputs.url }}
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runs-on }}
+    env:
+      DESIGN_KIT_TOKEN: ${{ secrets.DESIGN_KIT_TOKEN }}
+      INSTALL: ${{ inputs.install }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - name: Install
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${DESIGN_KIT_TOKEN:-}" ]; then
+            for from in "https://github.com/" "ssh://git@github.com/" "git@github.com:"; do
+              git config --global --add url."https://x-access-token:${DESIGN_KIT_TOKEN}@github.com/".insteadOf "$from"
+            done
+          fi
+          if [ -n "$INSTALL" ]; then sh -c "$INSTALL"
+          elif [ -f pnpm-lock.yaml ]; then corepack enable && pnpm install --frozen-lockfile
+          elif [ -f yarn.lock ]; then corepack enable && yarn install --immutable
+          elif [ -f package-lock.json ]; then npm ci
+          else npm install --no-audit --no-fund; fi
+      - uses: subosito/flutter-action@v2
+        if: inputs.flutter-version != ''
+        with:
+          channel: stable
+          flutter-version: ${{ inputs.flutter-version != 'stable' && inputs.flutter-version || '' }}
+          cache: true
+      - name: Build the catalogues
+        if: inputs.catalogues != ''
+        shell: bash
+        env:
+          CATALOGUES: ${{ inputs.catalogues }}
+        run: sh -c "$CATALOGUES"
+      - id: pages
+        if: inputs.deploy
+        uses: actions/configure-pages@v5
+      - name: Build the portal
+        shell: bash
+        env:
+          BASE: ${{ steps.pages.outputs.base_path }}
+        run: node_modules/.bin/design portal --out "$RUNNER_TEMP/portal" --base "${BASE:-/}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: design-portal
+          path: ${{ runner.temp }}/portal
+          retention-days: 14
+      - uses: actions/upload-pages-artifact@v3
+        if: inputs.deploy
+        with:
+          path: ${{ runner.temp }}/portal
+
+  deploy:
+    needs: build
+    if: inputs.deploy
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

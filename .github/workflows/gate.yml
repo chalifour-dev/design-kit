@@ -1,0 +1,230 @@
+# Reusable: the design gate for a pull request.
+#
+#   jobs:
+#     design:
+#       uses: noahchalifour/design-kit/.github/workflows/gate.yml@v0.1.0
+#       secrets: inherit
+#
+# - classify: runs `design affected` from the BASE commit's checkout, so the
+#   pull request cannot change the decision, and says whether the change
+#   needs screenshots (a UI, token, contract or kit-version change, or a
+#   change to policy files such as workflows and scenario lists).
+# - check: `design check` on the head (tokens, contracts, escape hatches).
+# - capture: when screenshots are needed, renders every configured platform
+#   at the base and at the head, each with its own commit's harness, and
+#   uploads `visual-<platform>-<base|head>` artifacts.
+# - gate: one stable check that fails when anything above failed. Make
+#   `design / gate` required.
+#
+# report.yml, run from the default branch on `workflow_run`, compares the
+# captures and comments.
+#
+# Secrets (optional, through `secrets: inherit`): DESIGN_KIT_TOKEN, a token
+# that can read the kit's repository when it is private.
+name: Design gate
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: Runner label for every job.
+        type: string
+        default: ubuntu-latest
+      node-version:
+        description: Node.js version.
+        type: string
+        default: '22'
+      install:
+        description: Command that installs the JavaScript dependencies (so node_modules/.bin/design exists). Default detects pnpm, yarn or npm from the lockfile.
+        type: string
+        default: ''
+      flutter-version:
+        description: Flutter SDK version for the Flutter capture. Default platforms.flutter.version in design.config.json, else the latest stable.
+        type: string
+        default: ''
+    secrets:
+      DESIGN_KIT_TOKEN:
+        required: false
+    outputs:
+      visual:
+        description: Whether the change needed screenshots.
+        value: ${{ jobs.classify.outputs.visual }}
+
+permissions:
+  contents: read
+
+env:
+  DESIGN_KIT_TOKEN: ${{ secrets.DESIGN_KIT_TOKEN }}
+  INSTALL: ${{ inputs.install }}
+
+jobs:
+  classify:
+    runs-on: ${{ inputs.runs-on }}
+    outputs:
+      visual: ${{ steps.affected.outputs.visual }}
+      platforms: ${{ steps.affected.outputs.platforms }}
+      sides: ${{ steps.affected.outputs.sides }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - name: Install
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${DESIGN_KIT_TOKEN:-}" ]; then
+            for from in "https://github.com/" "ssh://git@github.com/" "git@github.com:"; do
+              git config --global --add url."https://x-access-token:${DESIGN_KIT_TOKEN}@github.com/".insteadOf "$from"
+            done
+          fi
+          if [ -n "$INSTALL" ]; then sh -c "$INSTALL"
+          elif [ -f pnpm-lock.yaml ]; then corepack enable && pnpm install --frozen-lockfile
+          elif [ -f yarn.lock ]; then corepack enable && yarn install --immutable
+          elif [ -f package-lock.json ]; then npm ci
+          else npm install --no-audit --no-fund; fi
+      - id: affected
+        name: Classify with the base commit's code
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -uo pipefail
+          git fetch --no-tags origin "$HEAD"
+          # A failure here captures. A base without the kit (the pull request
+          # that adopts it) captures the head only: every scenario is new.
+          visual=true
+          sides='["base","head"]'
+          [ -x node_modules/.bin/design ] || sides='["head"]'
+          if [ -x node_modules/.bin/design ] && node_modules/.bin/design affected --json --base "$BASE" --head "$HEAD" > "$RUNNER_TEMP/affected.json"; then
+            kit=$(node_modules/.bin/design kit --json | node -pe 'JSON.parse(require("fs").readFileSync(0, "utf8")).dir')
+            visual=$(node "$kit/visual/scripts/comment.mjs" --visual-required "$RUNNER_TEMP/affected.json" || echo true)
+          fi
+          # The platforms to capture: the head's design.config.json, limited to
+          # the ones the kit supports.
+          platforms=$(git show "$HEAD:design.config.json" | node -pe '
+            const c = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            JSON.stringify(Object.keys(c.platforms ?? {}).filter((p) => ["flutter", "web"].includes(p)))')
+          echo "visual=$visual" >> "$GITHUB_OUTPUT"
+          echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
+          echo "sides=$sides" >> "$GITHUB_OUTPUT"
+          echo "Visual capture required: $visual ($platforms)" >> "$GITHUB_STEP_SUMMARY"
+
+  check:
+    runs-on: ${{ inputs.runs-on }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - name: Install
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${DESIGN_KIT_TOKEN:-}" ]; then
+            for from in "https://github.com/" "ssh://git@github.com/" "git@github.com:"; do
+              git config --global --add url."https://x-access-token:${DESIGN_KIT_TOKEN}@github.com/".insteadOf "$from"
+            done
+          fi
+          if [ -n "$INSTALL" ]; then sh -c "$INSTALL"
+          elif [ -f pnpm-lock.yaml ]; then corepack enable && pnpm install --frozen-lockfile
+          elif [ -f yarn.lock ]; then corepack enable && yarn install --immutable
+          elif [ -f package-lock.json ]; then npm ci
+          else npm install --no-audit --no-fund; fi
+      - name: design check
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/lint"
+          node_modules/.bin/design check 2>&1 | tee "$RUNNER_TEMP/lint/design-check.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lint-design
+          path: ${{ runner.temp }}/lint
+          if-no-files-found: ignore
+          retention-days: 30
+
+  capture:
+    needs: classify
+    if: needs.classify.outputs.visual == 'true' && needs.classify.outputs.platforms != '[]'
+    runs-on: ${{ inputs.runs-on }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(needs.classify.outputs.platforms) }}
+        side: ${{ fromJSON(needs.classify.outputs.sides) }}
+    env:
+      SHA: ${{ matrix.side == 'base' && github.event.pull_request.base.sha || github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SHA }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - name: Install
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${DESIGN_KIT_TOKEN:-}" ]; then
+            for from in "https://github.com/" "ssh://git@github.com/" "git@github.com:"; do
+              git config --global --add url."https://x-access-token:${DESIGN_KIT_TOKEN}@github.com/".insteadOf "$from"
+            done
+          fi
+          if [ -n "$INSTALL" ]; then sh -c "$INSTALL"
+          elif [ -f pnpm-lock.yaml ]; then corepack enable && pnpm install --frozen-lockfile
+          elif [ -f yarn.lock ]; then corepack enable && yarn install --immutable
+          elif [ -f package-lock.json ]; then npm ci
+          else npm install --no-audit --no-fund; fi
+      - id: config
+        name: Read design.config.json
+        shell: bash
+        env:
+          FLUTTER_VERSION_INPUT: ${{ inputs.flutter-version }}
+        run: |
+          node -e '
+            const c = require("./design.config.json");
+            const f = c.platforms?.flutter ?? {};
+            const out = [`flutter-project=${f.project ?? "."}`, `flutter-version=${process.env.FLUTTER_VERSION_INPUT || f.version || ""}`];
+            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, out.join("\n") + "\n");'
+      - uses: subosito/flutter-action@v2
+        if: matrix.platform == 'flutter'
+        with:
+          channel: stable
+          flutter-version: ${{ steps.config.outputs.flutter-version }}
+          cache: true
+      - name: flutter pub get
+        if: matrix.platform == 'flutter'
+        working-directory: ${{ steps.config.outputs.flutter-project }}
+        run: flutter pub get
+      - name: Install Chromium
+        if: matrix.platform == 'web'
+        run: node_modules/.bin/design setup --with-deps
+      - name: Capture
+        env:
+          VISUAL_SOURCE_SHA: ${{ env.SHA }}
+        run: node_modules/.bin/design visual --platforms "${{ matrix.platform }}" --out "$RUNNER_TEMP/visual"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visual-${{ matrix.platform }}-${{ matrix.side }}
+          path: ${{ runner.temp }}/visual
+          if-no-files-found: error
+          retention-days: 30
+
+  gate:
+    # The one stable check. It always runs and fails when any job failed or
+    # was cancelled, or when the classification itself did not finish.
+    needs: [classify, check, capture]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e '.classify.result == "success" and ([.[].result] | all(. == "success" or . == "skipped"))' > /dev/null
