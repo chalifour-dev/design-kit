@@ -2,7 +2,7 @@
 #
 #   jobs:
 #     portal:
-#       uses: noahchalifour/design-kit/.github/workflows/portal.yml@v0.1.0
+#       uses: chalifour-dev/design-kit/.github/workflows/portal.yml@v0.1.1
 #       secrets: inherit
 #       with:
 #         deploy: ${{ github.event_name == 'push' }}

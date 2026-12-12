@@ -46,8 +46,8 @@ kit's `flutter/` directory), which the app dev-depends on from git:
 dev_dependencies:
   design_capture:
     git:
-      url: https://github.com/noahchalifour/design-kit.git
-      ref: v0.1.0
+      url: https://github.com/chalifour-dev/design-kit.git
+      ref: v0.1.1
       path: flutter
 ```
 

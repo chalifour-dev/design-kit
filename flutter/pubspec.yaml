@@ -4,7 +4,7 @@ description: >-
   design system's visual comparison. The app lists its scenarios and calls
   runVisualCapture from a test file.
 publish_to: "none"
-version: 0.1.0
+version: 0.1.1
 
 environment:
   sdk: ^3.11.0

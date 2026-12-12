@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   report:
-    uses: noahchalifour/design-kit/.github/workflows/report.yml@{{ref}}
+    uses: chalifour-dev/design-kit/.github/workflows/report.yml@{{ref}}
     secrets: inherit
     # Publish the report to an S3-compatible bucket instead of an artifact,
     # with the secrets DESIGN_REPORTS_ACCESS_KEY and DESIGN_REPORTS_SECRET_KEY:

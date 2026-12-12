@@ -90,26 +90,23 @@ the source. The caller needs `pages: write` and `id-token: write`.
 
 To host the portal yourself instead, see [`portal.md`](portal.md#hosting).
 
-## A private kit
+## A private copy of the kit
 
-While `noahchalifour/design-kit` is private, a consumer needs two things:
+The kit is public, so its callers need no token. If you run a private fork,
+a consumer needs two things:
 
-1. **Access to the reusable workflows.** In the kit's settings, Actions,
-   General, Access: "Accessible from repositories owned by the user". Only
-   repositories of the same owner can then call them.
-2. **A token to install the package.** `npm`/`pnpm` fetch
-   `github:noahchalifour/design-kit#v0.1.0` over git, and
-   `GITHUB_TOKEN` can read only the calling repository. Create a fine-grained
-   token with read access to the kit's contents, save it in the consumer as
-   the `DESIGN_KIT_TOKEN` secret, and keep `secrets: inherit` in the callers.
-   The workflows then rewrite GitHub URLs to use it before installing. A
-   Flutter capture fetches `design_capture` over git the same way.
-
-A public kit needs neither.
+1. **Access to the reusable workflows.** In the fork's settings, Actions,
+   General, Access: "Accessible from repositories owned by" its owner.
+2. **A token to install the package.** `npm`/`pnpm` and `flutter pub get`
+   fetch the kit over git, and `GITHUB_TOKEN` can read only the calling
+   repository. Save a fine-grained token with read access to the fork's
+   contents in the consumer as the `DESIGN_KIT_TOKEN` secret and keep
+   `secrets: inherit` in the callers; the workflows then rewrite GitHub URLs
+   to use it before installing.
 
 ## Upgrading
 
-Bump the kit in `package.json` (`github:noahchalifour/design-kit#v0.2.0`),
+Bump the kit in `package.json` (`github:chalifour-dev/design-kit#v0.2.0`),
 the `@v0.1.0` in the three callers, and the `ref` of `design_capture` in
 `pubspec.yaml`, in one pull request. `design affected` treats a kit version
 change as affecting every platform, so that pull request captures everything

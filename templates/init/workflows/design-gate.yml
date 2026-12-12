@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   design:
-    uses: noahchalifour/design-kit/.github/workflows/gate.yml@{{ref}}
+    uses: chalifour-dev/design-kit/.github/workflows/gate.yml@{{ref}}
     # Passes DESIGN_KIT_TOKEN, a token that can read the kit's repository,
     # when the kit is private.
     secrets: inherit

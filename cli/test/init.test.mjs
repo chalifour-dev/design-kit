@@ -87,7 +87,7 @@ test('a web-only init names only web, and the workflows pin this kit version', (
   assert.deepEqual(Object.keys(JSON.parse(read(root, 'design-system/contracts/components/button.json')).platforms), ['web']);
   for (const name of ['design-gate.yml', 'design-report.yml', 'design-portal.yml']) {
     const text = read(root, `.github/workflows/${name}`);
-    assert.ok(text.includes(`noahchalifour/design-kit/.github/workflows/`), name);
+    assert.ok(text.includes(`chalifour-dev/design-kit/.github/workflows/`), name);
     assert.ok(text.includes(`@v${kitVersion()}`), name);
     assert.ok(!/\{\{(ref|branch)\}\}/.test(text), name);
   }

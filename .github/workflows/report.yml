@@ -7,7 +7,7 @@
 #       types: [completed]
 #   jobs:
 #     report:
-#       uses: noahchalifour/design-kit/.github/workflows/report.yml@v0.1.0
+#       uses: chalifour-dev/design-kit/.github/workflows/report.yml@v0.1.1
 #       secrets: inherit
 #
 # It compares the gate's captures, keeps the report (an Actions artifact by
@@ -123,7 +123,7 @@ jobs:
         run: |
           # A base from before the kit was adopted has no captures.
           no_base=false
-          git show "$BASE:package.json" 2>/dev/null | grep -q '"@noahchalifour/design-kit"' || no_base=true
+          git show "$BASE:package.json" 2>/dev/null | grep -q '"@chalifour-dev/design-kit"' || no_base=true
           # The policy digest names the comparison code: the kit's version.
           node "$KIT/visual/scripts/compare.mjs" \
             --base "$RUNNER_TEMP/base" --head "$RUNNER_TEMP/head" --out "$RUNNER_TEMP/report" \

@@ -124,14 +124,14 @@ test('missing --base or --head is a usage error', (t) => {
 test('a new design kit version affects every platform; another dependency does not', (t) => {
   const root = tempDir(t);
   repo(root);
-  write(root, 'package.json', { devDependencies: { '@noahchalifour/design-kit': 'github:noahchalifour/design-kit#v0.1.0', other: '1.0.0' } });
+  write(root, 'package.json', { devDependencies: { '@chalifour-dev/design-kit': 'github:chalifour-dev/design-kit#v0.1.0', other: '1.0.0' } });
   const base = commit(root, 'kit 0.1.0');
-  write(root, 'package.json', { devDependencies: { '@noahchalifour/design-kit': 'github:noahchalifour/design-kit#v0.1.0', other: '2.0.0' } });
+  write(root, 'package.json', { devDependencies: { '@chalifour-dev/design-kit': 'github:chalifour-dev/design-kit#v0.1.0', other: '2.0.0' } });
   const other = commit(root, 'other bump');
   const unrelated = design('affected', '--root', root, '--base', base, '--head', other, '--json').json;
   assert.equal(unrelated.files[0].kind, 'other');
   assert.equal(unrelated.visualRequired, false);
-  write(root, 'package.json', { devDependencies: { '@noahchalifour/design-kit': 'github:noahchalifour/design-kit#v0.2.0', other: '2.0.0' } });
+  write(root, 'package.json', { devDependencies: { '@chalifour-dev/design-kit': 'github:chalifour-dev/design-kit#v0.2.0', other: '2.0.0' } });
   const head = commit(root, 'kit 0.2.0');
   const bumped = design('affected', '--root', root, '--base', other, '--head', head, '--json').json;
   assert.equal(bumped.files[0].kind, 'kit-version');

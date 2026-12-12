@@ -6,7 +6,7 @@ change to the components and scenarios it affects, and runs the visual
 captures and comparison. It is written for both people and agents: every
 command prints readable text, and one JSON document with `--json`.
 
-It is the `design` bin of `@noahchalifour/design-kit`. The CLI itself is
+It is the `design` bin of `@chalifour-dev/design-kit`. The CLI itself is
 `cli/` (Node standard library only); it runs the kit's scripts rather than
 re-implementing them: `tokens/scripts/build.mjs`,
 `contracts/scripts/registry.mjs` and `usage.mjs`, `visual/capture/flutter.sh`

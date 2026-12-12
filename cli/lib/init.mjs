@@ -156,14 +156,14 @@ export function init(root, options) {
   if (config.platforms.flutter) put(config.platforms.flutter.scenarios, template('scenarios/visual_scenarios_test.dart'));
 
   const next = [
-    `Add the kit as a dev dependency: ${packageManager(root) === 'npm' ? 'npm install --save-dev' : `${packageManager(root)} add -D`} github:noahchalifour/design-kit#${ref}`,
+    `Add the kit as a dev dependency: ${packageManager(root) === 'npm' ? 'npm install --save-dev' : `${packageManager(root)} add -D`} github:chalifour-dev/design-kit#${ref}`,
     `Run \`${design} generate\`, then \`${design} check\`, and commit the generated files.`,
     ...(config.platforms.web ? [
       `Web: serve a specimen page at ${config.platforms.web.specimens} with one [data-theme="<theme>"] block per theme, each holding one [data-scenario="<id>"] element per web scenario; serve fonts from the build.`,
       `Web: import ${config.tokens}/build/css/tokens.css in the site, and run \`${design} setup\` once to install Chromium.`,
     ] : []),
     ...(config.platforms.flutter ? [
-      `Flutter: add design_capture to ${config.platforms.flutter.project}/pubspec.yaml dev_dependencies (git: url https://github.com/noahchalifour/design-kit.git, ref ${ref}, path flutter) and import ${config.platforms.flutter.tokens} in the theme.`,
+      `Flutter: add design_capture to ${config.platforms.flutter.project}/pubspec.yaml dev_dependencies (git: url https://github.com/chalifour-dev/design-kit.git, ref ${ref}, path flutter) and import ${config.platforms.flutter.tokens} in the theme.`,
     ] : []),
     'Make the `design / gate` check required on the default branch, and turn on GitHub Pages with "GitHub Actions" as the source for the portal.',
     'While the kit repository is private, save a token that can read it as the DESIGN_KIT_TOKEN secret (docs/workflows.md in the kit, "A private kit").',

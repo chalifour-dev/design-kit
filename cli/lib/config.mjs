@@ -16,7 +16,7 @@ export const SUPPORTED_PLATFORMS = ['flutter', 'web'];
 export const DEFAULT_CSS_PREFIX = 'ds';
 
 /** The npm package name of this kit: a change to its version in package.json affects every platform. */
-export const KIT_PACKAGE = '@noahchalifour/design-kit';
+export const KIT_PACKAGE = '@chalifour-dev/design-kit';
 
 /** Optional platform fields and their defaults. */
 const PLATFORM_DEFAULTS = {
