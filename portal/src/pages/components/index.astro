@@ -1,31 +1,77 @@
 ---
+// The library: every registry component as a tile, grouped by its contract's
+// category. A tile shows a live rendering when a catalogue in this build
+// renders one of its scenarios (tiles.js loads it, in the portal's theme);
+// otherwise the symbols that implement it.
 import Page from '../../layouts/Page.astro';
-import { href, site } from '../../lib/site.mjs';
+import { componentGroups, href, site, thumbnail } from '../../lib/site.mjs';
 
-const { components } = site();
+const { components, builds, config } = site();
+const groups = componentGroups(components);
+const catalogues = [
+  { id: 'web', label: 'Open Storybook', path: '/storybook/' },
+  { id: 'flutter', label: 'Open Widgetbook', path: '/widgetbook/' },
+].filter((p) => p.id in config.platforms && builds[p.id].present);
+const catalogueName: Record<string, string> = { web: 'Storybook', flutter: 'Widgetbook' };
+// The platforms a tile marks with an icon, in the order shown.
+const platforms = [
+  { id: 'flutter', label: 'Flutter' },
+  { id: 'web', label: 'Website' },
+].filter((p) => p.id in config.platforms);
 ---
-<Page title="Components" section="/components/" description="Every registered component with its platform status.">
-  <h1>Components</h1>
-  <p class="lede">Every component in the registry. Filter by name, symbol or purpose.</p>
-  <div class="controls">
-    <div>
-      <label for="component-filter">Filter components</label>
-      <input id="component-filter" type="search" autocomplete="off" data-filter aria-describedby="component-count" />
-    </div>
-    <p id="component-count" class="meta" role="status" data-filter-count>{components.length} of {components.length}</p>
+<Page title="Components" section="/components/" current="/components/" description="Every registered component with its platform status.">
+  <div class="page-head page-head--center">
+    <h1>Browse the library</h1>
+    <p class="lede">Every component in the registry, with its contract and each platform's rendering. Search by name, symbol or purpose.</p>
+    {catalogues.length > 0 && (
+      <div class="buttons">
+        {catalogues.map((c, i) => <a class={`button ${i === 0 ? 'button--primary' : 'button--secondary'}`} href={href(c.path)}>{c.label}</a>)}
+      </div>
+    )}
+    <p id="component-count" class="meta page-meta" role="status" data-filter-count>{components.length} of {components.length}</p>
   </div>
-  <ul class="cards" data-filter-list>
-    {components.map((c) => (
-      <li class="card" data-filter-text={[c.id, c.name, c.contract.purpose, c.platforms.flutter?.symbol, c.platforms.web?.symbol].join(' ').toLowerCase()}>
-        <h2 class="card-title"><a href={href(`/components/${c.id}/`)}>{c.name}</a></h2>
-        <p>{c.contract.purpose}</p>
-        <p class="meta">
-          Flutter <span class={`status status--${c.platforms.flutter.status}`}>{c.platforms.flutter.status}</span>
-          · Website <span class={`status status--${c.platforms.web.status}`}>{c.platforms.web.status}</span>
-          · {c.scenarios.length} scenarios · {c.status}
-        </p>
-      </li>
+  <div data-filter-list data-filter-counted>
+    {groups.map((group) => (
+      <section class="group" data-filter-group aria-labelledby={group.label ? `group-${group.id}` : undefined} aria-label={group.label ? undefined : 'All components'}>
+        {group.label && <h2 id={`group-${group.id}`}>{group.label}</h2>}
+        <ul class="tiles">
+          {group.components.map((c: any) => {
+            const thumb = thumbnail(c);
+            return (
+              <li class="tile" data-filter-text={[c.id, c.name, c.contract.category, c.contract.purpose, c.platforms.flutter?.symbol, c.platforms.web?.symbol].join(' ').toLowerCase()}>
+                {thumb ? (
+                  <div class="tile-stage tile-stage--live" aria-hidden="true" inert data-thumb={JSON.stringify(thumb.urls)}>
+                    <iframe title={`${catalogueName[thumb.platform]} rendering of ${thumb.scenario}`} loading="lazy" tabindex="-1"></iframe>
+                  </div>
+                ) : (
+                  <div class="tile-stage" aria-hidden="true">
+                    {c.platforms.flutter?.symbol && <span class="tile-symbol"><span>Flutter</span>{c.platforms.flutter.symbol}</span>}
+                    {c.platforms.web?.symbol && <span class="tile-symbol"><span>Web</span>{`<${c.platforms.web.symbol}>`}</span>}
+                    {!c.platforms.flutter?.symbol && !c.platforms.web?.symbol && <span class="tile-symbol">{c.id}</span>}
+                  </div>
+                )}
+                <h3><a href={href(`/components/${c.id}/`)}>{c.name}</a></h3>
+                <p>{c.contract.purpose}</p>
+                <p class="tile-meta">
+                  {platforms.filter((p) => c.platforms[p.id]?.status && c.platforms[p.id].status !== 'not-applicable').map((p) => {
+                    const status = c.platforms[p.id].status;
+                    return (
+                      <span class={`platform-icon platform-icon--${status}`} title={`${p.label}: ${status}`}>
+                        {p.id === 'flutter'
+                          ? <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M14.314 0 2.3 12 6 15.7 21.684.013h-7.357zm.014 11.072L7.857 17.53l6.47 6.47H21.7l-6.46-6.468 6.46-6.46h-7.37z" /></svg>
+                          : <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" class="stroke"><circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20" /></svg>}
+                        <span class="visually-hidden">{p.label}: {status}</span>
+                      </span>
+                    );
+                  })}
+                  <span class="tile-count" title={`${c.scenarios.length} ${c.scenarios.length === 1 ? 'scenario' : 'scenarios'}`}>+{c.scenarios.length}<span class="visually-hidden"> {c.scenarios.length === 1 ? 'scenario' : 'scenarios'}</span></span>
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
     ))}
-  </ul>
-  <script is:inline type="module" src={href('/scripts/filter.js')}></script>
+  </div>
+  <script is:inline type="module" src={href('/scripts/tiles.js')}></script>
 </Page>

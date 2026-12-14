@@ -10,8 +10,8 @@ const { pattern } = Astro.props as { pattern: any };
 const c = pattern.contract;
 const known = new Set(site().components.map((x) => x.id));
 ---
-<Page title={pattern.name} section="/patterns/" description={c.purpose}>
-  <p class="meta"><a href={href('/patterns/')}>Patterns</a> / {pattern.id}</p>
+<Page title={pattern.name} section="/patterns/" current={`/patterns/${pattern.id}/`} description={c.purpose} toc>
+  <p class="eyebrow"><a href={href('/patterns/')}>Patterns</a> / {pattern.id}</p>
   <h1>{pattern.name}</h1>
   <p class="lede">{c.purpose}</p>
   <p class="meta">Kind <span class="status">{pattern.kind}</span> · contract <a href={sourceUrl(c.path)}><code>{c.path}</code></a></p>

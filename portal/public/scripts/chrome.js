@@ -1,6 +1,6 @@
 // Static module, served as-is from portal/public/scripts (no build step).
 // Header behaviour on every page: the theme toggle and the site search.
-// Both are progressive: without JavaScript every page still reads, in dark.
+// Both are progressive: without JavaScript every page still reads, in light.
 document.documentElement.classList.add('js');
 // The path the portal is served under (Page.astro sets it).
 const BASE = document.documentElement.dataset.base ?? '';
@@ -9,10 +9,7 @@ const THEME_KEY = 'portal-theme';
 const toggle = document.querySelector('[data-theme-toggle]');
 function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
-    if (toggle) {
-        toggle.textContent = theme === 'dark' ? 'Light theme' : 'Dark theme';
-        toggle.setAttribute('aria-pressed', String(theme === 'light'));
-    }
+    toggle?.setAttribute('aria-pressed', String(theme === 'dark'));
     document.dispatchEvent(new CustomEvent('portal-theme', { detail: theme }));
 }
 let stored = null;
@@ -21,7 +18,7 @@ try {
 }
 catch { /* storage blocked */ }
 const queryTheme = new URLSearchParams(location.search).get('theme');
-applyTheme(queryTheme === 'light' || queryTheme === 'dark' ? queryTheme : stored === 'light' ? 'light' : 'dark');
+applyTheme(queryTheme === 'light' || queryTheme === 'dark' ? queryTheme : stored === 'dark' ? 'dark' : 'light');
 toggle?.addEventListener('click', () => {
     const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     try {
@@ -30,6 +27,46 @@ toggle?.addEventListener('click', () => {
     catch { /* storage blocked */ }
     applyTheme(next);
 });
+// "On this page": the page's section headings, with the one in view marked.
+const toc = document.querySelector('[data-toc]');
+const headings = [...document.querySelectorAll('main h2[id]')];
+if (toc && headings.length >= 3) {
+    const nav = document.createElement('nav');
+    nav.setAttribute('aria-label', 'On this page');
+    const title = document.createElement('p');
+    title.className = 'toc-title';
+    title.textContent = 'On this page';
+    const list = document.createElement('ul');
+    const links = headings.map((h) => {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.href = `#${h.id}`;
+        a.textContent = h.textContent?.trim() ?? h.id;
+        li.append(a);
+        list.append(li);
+        return a;
+    });
+    nav.append(title, list);
+    toc.append(nav);
+    toc.hidden = false;
+    const mark = () => {
+        // The last heading above a line a third of the way down the viewport.
+        const line = window.innerHeight / 3;
+        let current = 0;
+        headings.forEach((h, i) => { if (h.getBoundingClientRect().top <= line) current = i; });
+        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2)
+            current = headings.length - 1;
+        links.forEach((a, i) => a.setAttribute('aria-current', String(i === current)));
+    };
+    let queued = false;
+    document.addEventListener('scroll', () => {
+        if (queued)
+            return;
+        queued = true;
+        requestAnimationFrame(() => { queued = false; mark(); });
+    }, { passive: true });
+    mark();
+}
 const input = document.querySelector('#site-search');
 const list = document.querySelector('#site-search-results');
 let entries = null;

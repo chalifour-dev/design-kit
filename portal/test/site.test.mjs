@@ -90,7 +90,8 @@ test('without catalogue builds no preview is embedded and each says it is not bu
   assert.doesNotMatch(page, /<iframe[^>]*\ssrc=/);
   assert.match(page, /Storybook is not part of this build/);
   assert.match(page, /Widgetbook is not part of this build/);
-  assert.doesNotMatch(page, /<img/);
+  // No screenshot stands in for a preview (the header's brand icon is not one).
+  assert.doesNotMatch(page.slice(page.indexOf('<main'), page.indexOf('</main>')), /<img/);
 });
 
 test('with catalogue builds both previews embed and the builds are copied in', () => {
@@ -130,8 +131,27 @@ test('under a base path every link, asset and preview carries it', () => {
   assert.match(read(based, 'widgetbook/index.html'), /<base href="\/kit\/widgetbook\/">/);
 });
 
+test('the library groups components by contract category, with a live tile where a catalogue renders one', () => {
+  const plain_ = read(plain, 'components/index.html');
+  assert.match(plain_, /<h2 id="group-actions">Actions<\/h2>/);
+  assert.match(plain_, /<p class="side-heading">Actions<\/p>/);
+  assert.doesNotMatch(plain_, /data-thumb=/);
+  const live = read(full, 'components/index.html');
+  assert.match(live, /data-thumb="[^"]*\/storybook\/iframe\.html\?id=button--primary/);
+  assert.match(live, /<div class="tile-stage tile-stage--live" aria-hidden="true" inert/);
+});
+
+test('the icon in design.config.json is the brand and the favicon', () => {
+  const page = read(plain, 'components/index.html');
+  assert.match(page, /<a class="brand brand--icon" href="\/"><img class="brand-icon" src="\/brand-icon\.svg" alt="Example design system"/);
+  assert.match(page, /<link rel="icon" href="\/brand-icon\.svg">/);
+  assert.doesNotMatch(page, /class="brand-mark"/);
+  assert.ok(files(plain).includes('brand-icon.svg'));
+  assert.match(read(based, 'index.html'), /src="\/kit\/brand-icon\.svg"/);
+});
+
 test('the overview names the repository from design.config.json', () => {
-  assert.match(read(plain, 'index.html'), /<h1>Example design system<\/h1>/);
+  assert.match(read(plain, 'index.html'), /<h1[^>]*>Example design system<\/h1>/);
   assert.match(read(plain, 'index.html'), /<title>Overview · Example design system<\/title>/);
 });
 

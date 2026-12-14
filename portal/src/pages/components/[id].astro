@@ -34,14 +34,16 @@ const stateText: Record<string, string> = {
   'not-in-scenario': 'no scenario',
 };
 ---
-<Page title={component.name} section="/components/" description={contract.purpose}>
-  <p class="meta"><a href={href('/components/')}>Components</a> / {component.id}</p>
-  <h1>{component.name}</h1>
-  <p class="lede">{contract.purpose}</p>
-  <p class="meta">
-    Registry status <span class="status">{component.status}</span>
-    · contract <a href={sourceUrl(contract.path)}><code>{contract.path}</code></a>
-  </p>
+<Page title={component.name} section="/components/" current={`/components/${component.id}/`} description={contract.purpose} toc>
+  <div class="page-head">
+    <p class="eyebrow"><a href={href('/components/')}>Components</a> / {component.id}</p>
+    <h1>{component.name}</h1>
+    <p class="page-meta">
+      <span class="status">{component.status}</span>
+      · contract <a href={sourceUrl(contract.path)}><code>{contract.path}</code></a>
+    </p>
+    <p class="lede">{contract.purpose}</p>
+  </div>
 
   <section aria-labelledby="preview">
     <h2 id="preview">Preview</h2>
@@ -177,8 +179,8 @@ const stateText: Record<string, string> = {
         <h3>{ex.id}</h3>
         <p class="meta">{ex.description}</p>
         <div class="two">
-          <div><p class="meta">Flutter</p>{ex.flutter ? <pre tabindex="0"><code>{ex.flutter}</code></pre> : <p>Not rendered by the Flutter implementation.</p>}</div>
-          <div><p class="meta">Website</p>{ex.web ? <pre tabindex="0"><code>{ex.web}</code></pre> : <p>The website has no <code>{contract.examples.find((e: { id: string }) => e.id === ex.id)?.variant}</code> variant.</p>}</div>
+          <div class="code"><p class="code-head">Flutter · dart</p>{ex.flutter ? <pre tabindex="0"><code>{ex.flutter}</code></pre> : <p class="code-none">Not rendered by the Flutter implementation.</p>}</div>
+          <div class="code"><p class="code-head">Website · astro</p>{ex.web ? <pre tabindex="0"><code>{ex.web}</code></pre> : <p class="code-none">The website has no <code>{contract.examples.find((e: { id: string }) => e.id === ex.id)?.variant}</code> variant.</p>}</div>
         </div>
       </div>
     ))}
@@ -186,15 +188,14 @@ const stateText: Record<string, string> = {
 
   <section aria-labelledby="dos">
     <h2 id="dos">Do and don't</h2>
-    <div class="two">
-      <div class="do">
-        <h3>Do</h3>
-        <ul class="plain">{contract.variants.map((v: { id: string; use: string }) => <li>Use <code>{v.id}</code> for: {v.use}</li>)}</ul>
-      </div>
-      <div class="dont">
-        <h3>Don't</h3>
-        <ul class="plain">{(contract.prohibited ?? []).map((p: string) => <li>{p}</li>)}</ul>
-      </div>
+    <div class="table-wrap" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Guidance</th><th scope="col">Practice</th></tr></thead>
+        <tbody>
+          {contract.variants.map((v: { id: string; use: string }) => <tr><td><span class="verdict verdict--do">Do</span></td><td>Use <code>{v.id}</code> for: {v.use}</td></tr>)}
+          {(contract.prohibited ?? []).map((p: string) => <tr><td><span class="verdict verdict--dont">Don't</span></td><td>{p}</td></tr>)}
+        </tbody>
+      </table>
     </div>
   </section>
 

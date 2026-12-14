@@ -96,6 +96,14 @@ if (root) {
     });
     if (tabs[0])
         selectTab(tabs[0]);
+    // The portal's theme switch carries the previews with it.
+    document.addEventListener('portal-theme', (e) => {
+        const radio = radios.find((r) => r.value === e.detail);
+        if (radio && !radio.checked) {
+            radio.checked = true;
+            render();
+        }
+    });
     select.addEventListener('change', render);
     for (const r of radios)
         r.addEventListener('change', render);

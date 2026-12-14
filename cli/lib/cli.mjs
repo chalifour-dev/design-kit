@@ -168,7 +168,7 @@ function formatEntry({ kind, detail: d }) {
   switch (kind) {
     case 'component':
       return [
-        `${d.name} (component ${d.id}, ${d.status})`,
+        `${d.name} (component ${d.id}, ${d.category ? `${d.category}, ` : ''}${d.status})`,
         d.purpose,
         `Contract: ${d.contract}`,
         ...list('Platforms', Object.entries(d.platforms).map(([p, i]) => (i.status === 'implemented' ? `${p}: ${i.symbol} in ${i.path}; catalogue ${i.catalogue}` : `${p}: ${i.status}${i.note ? ` (${i.note})` : ''}`))),
