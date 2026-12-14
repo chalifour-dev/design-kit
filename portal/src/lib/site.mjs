@@ -32,6 +32,43 @@ export function sourceUrl(path, commit = site().commit) {
   return repository ? `${repository}/blob/${commit ?? 'main'}/${path}` : null;
 }
 
+/** What a component is listed under when its contract names no category. */
+export const UNCATEGORIZED = 'Other';
+
+/**
+ * The registry's components grouped by their contract's `category`: groups
+ * A to Z with the uncategorized last, components A to Z within each. Without
+ * any category, one unnamed group (`label` null) holding every component.
+ * @returns {{ label: string | null, id: string, components: any[] }[]}
+ */
+export function componentGroups(components = site().components) {
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  if (!components.some((c) => c.contract.category)) return [{ label: null, id: 'all', components: [...components].sort(byName) }];
+  const groups = new Map();
+  for (const c of components) {
+    const label = c.contract.category || UNCATEGORIZED;
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(c);
+  }
+  return [...groups.keys()]
+    .sort((a, b) => (a === UNCATEGORIZED) - (b === UNCATEGORIZED) || a.localeCompare(b))
+    .map((label) => ({ label, id: label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), components: groups.get(label).sort(byName) }));
+}
+
+/**
+ * The rendering a component's library tile shows: its first scenario a
+ * catalogue in this build renders, preferring Storybook (lighter to load)
+ * over Widgetbook. Null when neither renders one.
+ * @returns {{ platform: string, scenario: string, urls: Record<string, string> } | null}
+ */
+export function thumbnail(component) {
+  for (const platform of ['web', 'flutter']) {
+    const s = component.scenarios.find((x) => x.previews[platform]?.state === 'embedded');
+    if (s) return { platform, scenario: s.id, urls: Object.fromEntries(Object.entries(s.previews[platform].urls).map(([t, u]) => [t, href(u)])) };
+  }
+  return null;
+}
+
 export const nav = [
   { href: '/', label: 'Overview' },
   { href: '/foundations/', label: 'Foundations' },

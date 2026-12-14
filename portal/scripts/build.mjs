@@ -20,7 +20,8 @@ const PACKAGE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 // `design portal` names the repository; otherwise the caller's directory.
 const CWD = process.env.INIT_CWD ?? process.cwd();
 const ROOT = process.env.DESIGN_ROOT || findRoot(CWD);
-const { platforms } = loadConfig(ROOT);
+const { platforms, icon } = loadConfig(ROOT);
+if (icon && !existsSync(path.join(ROOT, icon))) throw new Error(`design.config.json "icon": ${icon} does not exist`);
 const DEFAULTS = {
   storybook: platforms.web?.catalogue && path.join(ROOT, platforms.web.catalogue),
   widgetbook: platforms.flutter?.catalogue && path.join(ROOT, platforms.flutter.catalogue),
@@ -75,6 +76,9 @@ try {
   process.chdir(cwd);
   rmSync(staging, { recursive: true, force: true });
 }
+
+// The brand icon, at the path the pages name (model.mjs).
+if (icon) cpSync(path.join(ROOT, icon), path.join(out, `brand-icon${path.extname(icon).toLowerCase()}`));
 
 for (const [name, dir] of [['storybook', storybook], ['widgetbook', widgetbook]]) {
   if (dir) cpSync(dir, path.join(out, name), { recursive: true });

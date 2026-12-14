@@ -21,8 +21,18 @@ hand, and no page shows a screenshot of one platform in place of the other.
 
 Every page's footer carries the source commit (`SOURCE_SHA`, else
 `git rev-parse HEAD`) and the registry's source hash. The portal styles itself
-with its own palette and system fonts, so it needs nothing from the
-repository's CSS.
+with its own palette (light by default, with a dark theme) and bundled fonts
+(Figtree, Source Code Pro), so it needs nothing from the repository's CSS.
+
+The component and pattern pages share a sidebar listing every component or
+pattern, with a search that filters it; long pages get an "On this page" rail
+built from their section headings. The components index groups its tiles, and
+the sidebar its links, by each contract's optional `category` (A to Z, with
+components that have none under Other last; without any category, one
+alphabetical list). A tile shows a live rendering of the component's first
+scenario that a catalogue in the build renders, preferring Storybook over
+Widgetbook, loaded lazily in the portal's theme; otherwise it shows the symbols
+that implement the component.
 
 Usage code is generated from each contract's `examples`: a Flutter
 `AppButton(...)` call and a website `<Button ... />` element. A platform that

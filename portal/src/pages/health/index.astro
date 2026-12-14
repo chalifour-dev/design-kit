@@ -30,7 +30,7 @@ const differenceHref = (d: Difference) => href(`/components/${d.component}/${d.s
 const valueCount = platforms.reduce((n, p) => n + health.unauthorized.values[p.id].length, 0);
 const additionCount = platforms.reduce((n, p) => n + health.unauthorized.additions[p.id].length, 0);
 ---
-<Page title="Health" section="/health/" description="Template, registry and scenario coverage, unauthorized values, platform differences and exceptions.">
+<Page title="Health" section="/health/" toc description="Template, registry and scenario coverage, unauthorized values, platform differences and exceptions.">
   <h1>Health</h1>
   <p class="lede">
     Computed from the repository when the portal is built. The denominator of every figure is named beside it.
