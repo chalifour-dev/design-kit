@@ -10,6 +10,7 @@
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
     "name": { "type": "string", "minLength": 1 },
     "status": { "enum": ["pilot", "stable", "deprecated"] },
+    "category": { "type": "string", "minLength": 1, "description": "The group the component is listed under in the portal and the CLI (for example Actions, Inputs, Feedback). Free text; the repository picks its own groups." },
     "purpose": { "type": "string", "minLength": 1 },
     "variants": {
       "type": "array", "minItems": 1,

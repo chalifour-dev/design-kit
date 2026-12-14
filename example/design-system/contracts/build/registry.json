@@ -1,11 +1,12 @@
 {
   "generated": "GENERATED FILE. DO NOT EDIT. Change design-system/contracts and run `design generate`.",
-  "sourceHash": "1a01abc725ad95493202e466cba95e728866ed25f82c92e847138225b845142b",
+  "sourceHash": "b7f45aa20dc9a0f48b3cffb6a04c6d28fb1a612865341db749481958ddd5fe6e",
   "components": [
     {
       "id": "button",
       "name": "Button",
       "status": "pilot",
+      "category": "Actions",
       "contract": "design-system/contracts/components/button.json",
       "variants": [
         "primary",
