@@ -27,6 +27,11 @@ toggle?.addEventListener('click', () => {
     catch { /* storage blocked */ }
     applyTheme(next);
 });
+// A browser can leave a partially visible link in place when Tab focuses it.
+const topNav = document.querySelector('.top-nav');
+topNav.addEventListener('focusin', (e) => {
+    e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+});
 // "On this page": the page's section headings, with the one in view marked.
 const toc = document.querySelector('[data-toc]');
 const headings = [...document.querySelectorAll('main h2[id]')];
@@ -67,67 +72,106 @@ if (toc && headings.length >= 3) {
     }, { passive: true });
     mark();
 }
-const input = document.querySelector('#site-search');
-const list = document.querySelector('#site-search-results');
-let entries = null;
+const opener = document.querySelector('[data-search-open]');
+const dialog = document.querySelector('#site-search-dialog');
+const closeButton = dialog.querySelector('.search-close');
+const input = dialog.querySelector('#site-search');
+const list = dialog.querySelector('#site-search-results');
+let returnFocus;
+let indexRequest;
+let queryVersion = 0;
 let matches = [];
 let active = -1;
-async function load() {
-    if (entries)
-        return entries;
-    const res = await fetch(`${BASE}/search.json`);
-    entries = (await res.json());
-    return entries;
+
+function load() {
+    indexRequest ??= fetch(`${BASE}/search.json`).then((res) => {
+        if (!res.ok)
+            throw new Error('Could not load the search index');
+        return res.json();
+    }).catch((error) => {
+        indexRequest = undefined;
+        throw error;
+    });
+    return indexRequest;
 }
-function close() {
-    if (!input || !list)
-        return;
+function clearResults() {
+    matches = [];
+    active = -1;
     list.hidden = true;
+    list.replaceChildren();
     input.setAttribute('aria-expanded', 'false');
     input.removeAttribute('aria-activedescendant');
-    active = -1;
 }
-function render() {
-    if (!input || !list)
+function openSearch(from) {
+    if (dialog.open)
         return;
-    list.replaceChildren();
+    returnFocus = from;
+    dialog.showModal();
+    input.focus();
+}
+function dismissSearch() {
+    queryVersion++;
+    input.value = '';
+    clearResults();
+    dialog.close();
+    returnFocus.focus();
+}
+function navigate(entry) {
+    dismissSearch();
+    location.href = BASE + entry.href;
+}
+function selectOption(index) {
+    list.children[active]?.setAttribute('aria-selected', 'false');
+    active = index;
+    const option = list.children[active];
+    option.setAttribute('aria-selected', 'true');
+    input.setAttribute('aria-activedescendant', option.id);
+    option.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+function render(emptyMessage = 'No matches') {
     if (!matches.length) {
         const li = document.createElement('li');
         li.setAttribute('role', 'option');
         li.setAttribute('aria-disabled', 'true');
-        li.textContent = 'No matches';
+        li.textContent = emptyMessage;
         list.append(li);
     }
     matches.forEach((entry, i) => {
         const li = document.createElement('li');
         li.id = `search-option-${i}`;
         li.setAttribute('role', 'option');
-        li.setAttribute('aria-selected', String(i === active));
+        li.setAttribute('aria-selected', 'false');
         const title = document.createElement('span');
         title.textContent = entry.title;
         const kind = document.createElement('span');
         kind.className = 'kind';
         kind.textContent = entry.kind;
         li.append(title, kind);
-        li.addEventListener('mousedown', (e) => { e.preventDefault(); location.href = BASE + entry.href; });
+        li.addEventListener('click', () => navigate(entry));
         list.append(li);
     });
     list.hidden = false;
     input.setAttribute('aria-expanded', 'true');
-    if (active >= 0)
-        input.setAttribute('aria-activedescendant', `search-option-${active}`);
-    else
-        input.removeAttribute('aria-activedescendant');
+    if (matches.length)
+        selectOption(0);
 }
 async function search() {
-    if (!input)
-        return;
+    const version = ++queryVersion;
+    clearResults();
     const q = input.value.trim().toLowerCase();
-    if (!q) {
-        close();
+    if (!q)
+        return;
+    let all;
+    try {
+        all = await load();
+    }
+    catch {
+        if (version === queryVersion && dialog.open)
+            render('Search is unavailable');
         return;
     }
-    const all = await load();
+    if (version !== queryVersion || !dialog.open)
+        return;
     const words = q.split(/\s+/);
     matches = all
         .map((e) => {
@@ -141,40 +185,44 @@ async function search() {
         .sort((a, b) => a.score - b.score)
         .slice(0, 12)
         .map((m) => m.e);
-    active = matches.length ? 0 : -1;
     render();
 }
-input?.addEventListener('input', search);
-input?.addEventListener('focus', () => { if (input.value.trim())
-    search(); });
-input?.addEventListener('blur', close);
-input?.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown' && matches.length) {
+input.addEventListener('input', search);
+input.addEventListener('keydown', (e) => {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && matches.length) {
         e.preventDefault();
-        active = (active + 1) % matches.length;
-        render();
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        selectOption((active + step + matches.length) % matches.length);
     }
-    else if (e.key === 'ArrowUp' && matches.length) {
+    else if (e.key === 'Enter' && active >= 0 && !e.isComposing) {
         e.preventDefault();
-        active = (active - 1 + matches.length) % matches.length;
-        render();
+        navigate(matches[active]);
     }
-    else if (e.key === 'Enter' && active >= 0) {
+});
+opener.addEventListener('click', () => openSearch(opener));
+closeButton.addEventListener('click', dismissSearch);
+dialog.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    dismissSearch();
+});
+dialog.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !e.isComposing) {
+        // A search field can consume Escape to clear its value.
         e.preventDefault();
-        location.href = BASE + matches[active].href;
+        dismissSearch();
     }
-    else if (e.key === 'Escape') {
-        if (input.value) {
-            input.value = '';
-        }
-        close();
+    else if (e.key === 'Tab') {
+        e.preventDefault();
+        // The combobox and Close are the only tab stops. Results use arrow keys.
+        (document.activeElement === input ? closeButton : input).focus();
     }
 });
 document.addEventListener('keydown', (e) => {
     const target = e.target;
-    if (e.key === '/' && !e.metaKey && !e.ctrlKey && !target.closest('input, textarea, select, [contenteditable]')) {
+    if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing
+        && !dialog.open && !target.isContentEditable && !target.closest('input, textarea, select')) {
         e.preventDefault();
-        input?.focus();
+        openSearch(document.activeElement === document.body ? opener : document.activeElement);
     }
 });
 export {};
