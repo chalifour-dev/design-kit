@@ -55,18 +55,33 @@ export function componentGroups(components = site().components) {
     .map((label) => ({ label, id: label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), components: groups.get(label).sort(byName) }));
 }
 
+const tilePlatforms = ['web', 'flutter'];
+
+function tileRendering(scenario, platform) {
+  const urls = Object.fromEntries(Object.entries(scenario.previews[platform].urls).map(([theme, url]) => [theme, href(url)]));
+  return { platform, scenario: scenario.id, urls };
+}
+
 /**
- * The rendering a component's library tile shows: its first scenario a
- * catalogue in this build renders, preferring Storybook (lighter to load)
- * over Widgetbook. Null when neither renders one.
- * @returns {{ platform: string, scenario: string, urls: Record<string, string> } | null}
+ * Resolve configured tile scenarios in contract order, preferring Storybook
+ * for each. Without a selection, keep the first embeddable scenario on the
+ * preferred platform.
+ * @returns {{ platform: string, scenario: string, urls: Record<string, string> }[]}
  */
-export function thumbnail(component) {
-  for (const platform of ['web', 'flutter']) {
-    const s = component.scenarios.find((x) => x.previews[platform]?.state === 'embedded');
-    if (s) return { platform, scenario: s.id, urls: Object.fromEntries(Object.entries(s.previews[platform].urls).map(([t, u]) => [t, href(u)])) };
+export function tileRenderings(component) {
+  if (component.contract.tileScenarios) {
+    const byId = new Map(component.scenarios.map((scenario) => [scenario.id, scenario]));
+    return component.contract.tileScenarios.flatMap((id) => {
+      const scenario = byId.get(id);
+      const platform = tilePlatforms.find((name) => scenario?.previews[name]?.state === 'embedded');
+      return platform ? [tileRendering(scenario, platform)] : [];
+    });
   }
-  return null;
+  for (const platform of tilePlatforms) {
+    const scenario = component.scenarios.find((entry) => entry.previews[platform]?.state === 'embedded');
+    if (scenario) return [tileRendering(scenario, platform)];
+  }
+  return [];
 }
 
 export const nav = [

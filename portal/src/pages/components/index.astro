@@ -1,10 +1,9 @@
 ---
 // The library: every registry component as a tile, grouped by its contract's
-// category. A tile shows a live rendering when a catalogue in this build
-// renders one of its scenarios (tiles.js loads it, in the portal's theme);
-// otherwise the symbols that implement it.
+// category. Live previews use this build's catalogues and follow the portal theme.
+// Tiles without a live preview show their implementation symbols or ID.
 import Page from '../../layouts/Page.astro';
-import { componentGroups, href, site, thumbnail } from '../../lib/site.mjs';
+import { componentGroups, href, site, tileRenderings } from '../../lib/site.mjs';
 
 const { components, builds, config } = site();
 const groups = componentGroups(components);
@@ -36,12 +35,16 @@ const platforms = [
         {group.label && <h2 id={`group-${group.id}`}>{group.label}</h2>}
         <ul class="tiles">
           {group.components.map((c: any) => {
-            const thumb = thumbnail(c);
+            const renderings = tileRenderings(c);
             return (
               <li class="tile" data-filter-text={[c.id, c.name, c.contract.category, c.contract.purpose, c.platforms.flutter?.symbol, c.platforms.web?.symbol].join(' ').toLowerCase()}>
-                {thumb ? (
-                  <div class="tile-stage tile-stage--live" aria-hidden="true" inert data-thumb={JSON.stringify(thumb.urls)}>
-                    <iframe title={`${catalogueName[thumb.platform]} rendering of ${thumb.scenario}`} loading="lazy" tabindex="-1"></iframe>
+                {renderings.length ? (
+                  <div class:list={['tile-stage', 'tile-stage--live', { 'tile-stage--multi': renderings.length > 1 }]} aria-hidden="true" inert>
+                    {renderings.map((rendering) => (
+                      <div class="tile-preview" data-tile-preview={JSON.stringify(rendering.urls)}>
+                        <iframe title={`${catalogueName[rendering.platform]} rendering of ${rendering.scenario}`} loading="lazy" tabindex="-1"></iframe>
+                      </div>
+                    ))}
                   </div>
                 ) : (
                   <div class="tile-stage" aria-hidden="true">

@@ -1,6 +1,6 @@
 {
   "generated": "GENERATED FILE. DO NOT EDIT. Change design-system/contracts and run `design generate`.",
-  "sourceHash": "b7f45aa20dc9a0f48b3cffb6a04c6d28fb1a612865341db749481958ddd5fe6e",
+  "sourceHash": "a5a3a8f1acec6b63ebbb68498122130a512902a09fc1a2e5ffd1470adb9d4468",
   "components": [
     {
       "id": "button",

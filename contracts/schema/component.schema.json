@@ -106,13 +106,17 @@
         }
       }
     },
+    "tileScenarios": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": { "$ref": "#/definitions/scenarioId" }
+    },
     "visualScenarios": {
       "type": "array",
       "items": {
         "type": "object", "additionalProperties": false,
         "required": ["id", "description", "platforms"],
         "properties": {
-          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$" },
+          "id": { "$ref": "#/definitions/scenarioId" },
           "description": { "type": "string" },
           "platforms": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["flutter", "web"] } },
           "note": { "type": "string", "minLength": 1, "description": "Why the scenario is missing from a platform that implements the component. Without it the difference counts as undocumented on the portal's health page." }
@@ -121,6 +125,7 @@
     }
   },
   "definitions": {
+    "scenarioId": { "type": "string", "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$" },
     "tokenRef": { "type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$" },
     "platform": {
       "oneOf": [

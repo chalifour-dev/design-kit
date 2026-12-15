@@ -115,6 +115,9 @@ export function validate(sources, { tokens, exists, read }) {
         if (!implemented.has(platform)) errors.push(`${file}: scenario "${scenario.id}" lists ${platform}, which has no implementation`);
       }
     }
+    for (const id of data.tileScenarios ?? []) {
+      if (!scenarioIds.has(id)) errors.push(`${file}: tileScenarios names undeclared visual scenario "${id}"`);
+    }
   }
   for (const { file, data } of sources.patterns) {
     if (!checkPattern(data)) { errors.push(...schemaErrors(file, checkPattern)); continue; }

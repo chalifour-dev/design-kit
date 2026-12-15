@@ -119,6 +119,7 @@
       "reason": "The toolbar is denser than any size the contract has."
     }
   ],
+  "tileScenarios": ["button/secondary", "button/primary"],
   "visualScenarios": [
     {
       "id": "button/primary",
