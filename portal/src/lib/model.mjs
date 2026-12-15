@@ -300,6 +300,8 @@ export function loadModel({ root = ROOT, storybookDir = null, widgetbookDir = nu
       platforms: Object.fromEntries(PLATFORMS.map((p) => [p, config.platforms[p]])),
     },
     repository: config.repository ?? null,
+    // The build script copies design.config.json's icon to this path.
+    icon: config.icon ? `/brand-icon${path.extname(config.icon).toLowerCase()}` : null,
     registryHash: registry.sourceHash,
     builds: { web: { present: builds.web.present }, flutter: { present: builds.flutter.present } },
     foundations: foundations(tokens, { themes, prefix: config.cssPrefix }),

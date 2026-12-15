@@ -47,6 +47,7 @@ repository lists the ones it has.
 | Field | Meaning |
 |---|---|
 | `name` | The design system's name, shown by the portal. Default: the repository directory's name. |
+| `icon` | The app's icon (`.svg`, `.png` or `.webp`). The portal shows it as its brand, in place of the name, and as the favicon. Optional. |
 | `repository` | The repository's web URL; the portal links sources to `<repository>/blob/<commit>/<path>`. Optional. |
 | `tokens` | The token directory: DTCG sources in `src/`, CSS and TypeScript generated into `build/`. |
 | `contracts` | The contract directory: `components/`, `patterns/`, and the generated `build/registry.json`. |
@@ -147,7 +148,7 @@ more than one kind (`pattern:recoverable-error`). An unknown id exits 3 with
 
 | Kind | Fields |
 |---|---|
-| `component` | The contract (`id`, `name`, `status`, `contract`, `purpose`, `variants`, `sizes`, `states`, `props`, `escapeHatches`, `slots`, `keyboard`, `accessibility`, `examples`, `prohibited`, `exceptions`), `platforms` (status, `path`, `symbol`, `catalogue` per platform), `tokens` (every token the contract names, each `{path, values, resolved}` per theme), `visualScenarios`, and the `patterns` that use it. |
+| `component` | The contract (`id`, `name`, `status`, `category` (null when unset), `contract`, `purpose`, `variants`, `sizes`, `states`, `props`, `escapeHatches`, `slots`, `keyboard`, `accessibility`, `examples`, `prohibited`, `exceptions`), `platforms` (status, `path`, `symbol`, `catalogue` per platform), `tokens` (every token the contract names, each `{path, values, resolved}` per theme), `visualScenarios`, and the `patterns` that use it. |
 | `pattern` | `id`, `name`, `kind`, `contract`, `purpose`, `rules`, `components`, `copy`, `examples`. |
 | `token` | `path`, `tier`, `type`, `description`, `files` (the sources defining it), `values` and `resolved` per theme (`shared`, `dark`, `light`), `usedBy` (components). |
 | `scenario` | `id`, `component`, `description`, `platforms` (each with the implementing `symbol` and `catalogue` entry). |

@@ -11,7 +11,7 @@ const px = (v: string) => Number.parseFloat(v);
 const maxSpace = Math.max(1, ...f.space.map((s) => px(s.value)).filter(Number.isFinite));
 const durationOf = (name: string) => f.duration.find((d) => d.label === name)?.value;
 ---
-<Page title="Foundations" section="/foundations/" description="Colour, type, spacing, radii, motion and elevation tokens with their values.">
+<Page title="Foundations" section="/foundations/" toc description="Colour, type, spacing, radii, motion and elevation tokens with their values.">
   <h1>Foundations</h1>
   <p class="lede">
     Every value is read from <code>{config.tokenCss}</code>, generated from <code>{config.tokens}/src</code>.

@@ -73,9 +73,10 @@ for (const width of [1280, 390]) {
 }
 
 // The portal is a desktop documentation site: chrome and controls at 14px and
-// 32px, prose at 15-16px, headings well above both. Touch sizes (17px text,
-// 44px controls) belong to coarse pointers only. See DESIGN.md.
-const CHROME = ['.nav a', '.toggle', 'input[type="search"]', 'select', '.segmented label', 'th', 'td'];
+// 32px (measured from Astryx), prose at 15-16px, headings well above both.
+// Touch sizes (17px text, 44px controls) belong to coarse pointers only. See
+// DESIGN.md.
+const CHROME = ['.nav a', '.icon-button', '.side-list a', 'input[type="search"]', 'select', '.segmented label', 'th', 'td'];
 const measure = (selectors) => {
   const px = (v) => parseFloat(v);
   const first = (sel) => document.querySelector(sel);
@@ -107,12 +108,22 @@ test('density: desktop chrome is 14px and 32px; prose 15-16px; headings carry th
   await page.close();
 });
 
+test('density: on a phone, section headings stay below the page heading', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  for (const url of ['/foundations/', '/components/button/', '/coverage/', '/health/']) {
+    await page.goto(`${origin}${url}`, { waitUntil: 'networkidle' });
+    const [h1, h2] = await page.evaluate(() => ['h1', 'h2'].map((t) => Math.max(0, ...[...document.querySelectorAll(t)].map((e) => parseFloat(getComputedStyle(e).fontSize)))));
+    assert.ok(h2 < h1, `${url}: h2 is ${h2}px and h1 ${h1}px at 390px; section headings must stay below the page heading`);
+  }
+  await page.close();
+});
+
 test('density: a coarse pointer gets 44px controls', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 900 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   await page.goto(`${origin}/components/button/`, { waitUntil: 'networkidle' });
   assert.ok(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'the emulated phone should report a coarse pointer');
-  for (const sel of ['.toggle', 'input[type="search"]', 'select', '.platform-tabs button']) {
+  for (const sel of ['.icon-button', 'input[type="search"]', 'select', '.platform-tabs button']) {
     const height = await page.locator(sel).first().evaluate((e) => e.getBoundingClientRect().height);
     assert.ok(height >= 44, `${sel} is ${height}px tall on a touch screen; touch targets are 44px`);
   }

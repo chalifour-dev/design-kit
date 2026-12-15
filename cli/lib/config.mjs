@@ -63,6 +63,7 @@ export function loadConfig(root = findRoot()) {
   for (const key of ['tokens', 'contracts']) if (typeof raw[key] !== 'string') errors.push(`"${key}" must be a path`);
   if (!Array.isArray(raw.themes) || !raw.themes.length || !raw.themes.every((t) => /^[a-z]+$/.test(t))) errors.push('"themes" must list lowercase theme names');
   if (raw.emitPrimitives !== undefined && (!Array.isArray(raw.emitPrimitives) || !raw.emitPrimitives.every((p) => typeof p === 'string' && /^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(p)))) errors.push('"emitPrimitives" must list token path prefixes such as "color.accent"');
+  if (raw.icon !== undefined && (typeof raw.icon !== 'string' || !/\.(svg|png|webp)$/i.test(raw.icon))) errors.push('"icon" must be the path of an .svg, .png or .webp image');
   if (raw.cssPrefix !== undefined && !/^[a-z][a-z0-9-]*$/.test(raw.cssPrefix)) errors.push('"cssPrefix" must be lowercase letters, digits and hyphens');
   const platforms = raw.platforms ?? {};
   const names = Object.keys(platforms);

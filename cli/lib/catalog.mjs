@@ -131,11 +131,12 @@ export function loadCatalog(root) {
       id: c.id,
       name: c.name,
       summary: contract.purpose ?? '',
-      terms: [c.name, contract.purpose, ...c.variants, ...c.props, ...Object.values(c.platforms).map((p) => p.symbol), ...(contract.prohibited ?? [])],
+      terms: [c.name, contract.purpose, contract.category, ...c.variants, ...c.props, ...Object.values(c.platforms).map((p) => p.symbol), ...(contract.prohibited ?? [])],
       detail: {
         id: c.id,
         name: c.name,
         status: c.status,
+        category: contract.category ?? null,
         contract: c.contract,
         purpose: contract.purpose ?? null,
         platforms: c.platforms,

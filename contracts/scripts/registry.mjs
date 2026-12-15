@@ -147,6 +147,7 @@ export async function generate() {
       id: data.id,
       name: data.name,
       status: data.status,
+      ...(data.category ? { category: data.category } : {}),
       contract: file,
       variants: data.variants.map((v) => v.id),
       sizes: data.sizes.map((s) => s.id),

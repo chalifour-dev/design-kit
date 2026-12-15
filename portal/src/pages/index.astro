@@ -2,54 +2,71 @@
 import Page from '../layouts/Page.astro';
 import { href, site } from '../lib/site.mjs';
 
-const { name, config, components, patterns, foundations, health, builds } = site();
+const { name, config, components, patterns, foundations, health, builds, commit } = site();
 const catalogues = [
   { id: 'flutter', label: 'Flutter', catalogue: 'Widgetbook', path: '/widgetbook/' },
   { id: 'web', label: 'Website', catalogue: 'Storybook', path: '/storybook/' },
 ].filter((p) => p.id in config.platforms);
-const platformNames = catalogues.map((p) => p.label.toLowerCase()).join(' and ');
+const platformNames = catalogues.map((p) => (p.id === 'flutter' ? 'the Flutter app' : 'the website')).join(' and ');
 const scenarios = components.reduce((n, c) => n + c.scenarios.length, 0);
 const pct = (r: { percent: number | null }) => (r.percent === null ? 'not measured' : `${r.percent}%`);
 ---
-<Page title="Overview" section="/">
-  <h1>{name} design system</h1>
-  <p class="lede">
-    The shared language of the {platformNames}, generated from the contract registry
-    (<code>{config.contracts}</code>) and the design tokens (<code>{config.tokens}</code>).
-    Each component page shows every platform's implementation of the same scenario,
-    rendered by its catalogue.
-  </p>
-
-  <section aria-labelledby="sections">
-    <h2 id="sections">Sections</h2>
-    <ul class="cards">
-      <li><a class="card" href={href('/foundations/')}><h3>Foundations</h3><p>Colour per theme, type scales, spacing, radii, motion and elevation, with their exact values.</p><p class="meta">{foundations.colors.length} colours · {foundations.type.length} type roles</p></a></li>
-      <li><a class="card" href={href('/components/')}><h3>Components</h3><p>Every registered component: contract, variants, usage, accessibility, tokens and live previews.</p><p class="meta">{components.length} components · {scenarios} scenarios</p></a></li>
-      <li><a class="card" href={href('/patterns/')}><h3>Patterns</h3><p>UX patterns built from components, with their rules, copy and reference screens.</p><p class="meta">{patterns.length} patterns</p></a></li>
-      <li><a class="card" href={href('/coverage/')}><h3>Coverage</h3><p>Every component by platform and scenario.</p><p class="meta">component × platform × scenario</p></a></li>
-      <li><a class="card" href={href('/health/')}><h3>Health</h3><p>Registry coverage, scenario coverage and approved exceptions, counted from the repository.</p><p class="meta">{catalogues.map((p) => `${p.label} registry coverage ${pct(health.registryCoverage[p.id])}`).join(' · ')}</p></a></li>
-    </ul>
-  </section>
-
-  <section aria-labelledby="catalogues">
-    <h2 id="catalogues">Catalogues in this build</h2>
-    <div class="table-wrap" tabindex="0">
-      <table>
-        <thead><tr><th scope="col">Platform</th><th scope="col">Catalogue</th><th scope="col">State</th></tr></thead>
-        <tbody>
-          {catalogues.map((p) => (
-            <tr><td>{p.label}</td><td>{p.catalogue}{config.platforms[p.id].catalogue && <> (<code>{config.platforms[p.id].catalogue}</code>)</>}</td><td>{builds[p.id].present ? <a class="status status--embedded" href={href(p.path)}>built, open</a> : <span class="status status--not-built">not built</span>}</td></tr>
-          ))}
-        </tbody>
-      </table>
+<Page title="Overview" section="/" wide>
+  <div class="hero">
+    <h1 class="hero-title">{name} design system</h1>
+    <p class="hero-sub">The shared language of {platformNames}, <strong>generated from one registry.</strong></p>
+    <div class="buttons">
+      <a class="button button--primary button--lg" href={href('/components/')}>Browse components</a>
+      <a class="button button--secondary button--lg" href={href('/foundations/')}>Foundations</a>
     </div>
-  </section>
+    <p class="hero-note">
+      Contracts in <code>{config.contracts}</code> · tokens in <code>{config.tokens}</code>{commit && <> · commit <code>{commit.slice(0, 7)}</code></>}
+    </p>
+  </div>
 
-  <section aria-labelledby="keys">
-    <h2 id="keys">Keyboard</h2>
-    <ul class="plain">
-      <li><kbd>/</kbd> focuses search; <kbd>↑</kbd> <kbd>↓</kbd> move through results; <kbd>Return</kbd> opens one; <kbd>Esc</kbd> clears.</li>
-      <li><kbd>Tab</kbd> reaches every control; the platform tabs on a component page take <kbd>←</kbd> <kbd>→</kbd>.</li>
-    </ul>
-  </section>
+  <div class="sheet">
+    <section aria-labelledby="at-a-glance">
+      <h2 id="at-a-glance" class="visually-hidden">At a glance</h2>
+      <ul class="stats">
+        <li class="stat"><p class="metric">{components.length}</p><p class="meta">components</p></li>
+        <li class="stat"><p class="metric">{scenarios}</p><p class="meta">visual scenarios</p></li>
+        <li class="stat"><p class="metric">{patterns.length}</p><p class="meta">patterns</p></li>
+        <li class="stat"><p class="metric">{foundations.colors.length}</p><p class="meta">colour roles</p></li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="sections">
+      <h2 id="sections">Explore</h2>
+      <p>Each component page shows every platform's implementation of the same scenario, rendered by its catalogue.</p>
+      <ul class="cards cards--explore">
+        <li class="card"><h3><a class="card-link" href={href('/foundations/')}>Foundations</a></h3><p>Colour per theme, type scales, spacing, radii, motion and elevation, with their exact values.</p><p class="meta">{foundations.colors.length} colours · {foundations.type.length} type roles</p><p class="more" aria-hidden="true">Explore →</p></li>
+        <li class="card"><h3><a class="card-link" href={href('/components/')}>Components</a></h3><p>Every registered component: contract, variants, usage, accessibility, tokens and live previews.</p><p class="meta">{components.length} components · {scenarios} scenarios</p><p class="more" aria-hidden="true">Explore →</p></li>
+        <li class="card"><h3><a class="card-link" href={href('/patterns/')}>Patterns</a></h3><p>UX patterns built from components, with their rules, copy and reference screens.</p><p class="meta">{patterns.length} patterns</p><p class="more" aria-hidden="true">Explore →</p></li>
+        <li class="card"><h3><a class="card-link" href={href('/coverage/')}>Coverage</a></h3><p>Every component by platform and scenario.</p><p class="meta">component × platform × scenario</p><p class="more" aria-hidden="true">Explore →</p></li>
+        <li class="card"><h3><a class="card-link" href={href('/health/')}>Health</a></h3><p>Registry coverage, scenario coverage and approved exceptions, counted from the repository.</p><p class="meta">{catalogues.map((p) => `${p.label} registry coverage ${pct(health.registryCoverage[p.id])}`).join(' · ')}</p><p class="more" aria-hidden="true">Explore →</p></li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="catalogues">
+      <h2 id="catalogues">Catalogues in this build</h2>
+      <div class="table-wrap" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Platform</th><th scope="col">Catalogue</th><th scope="col">State</th></tr></thead>
+          <tbody>
+            {catalogues.map((p) => (
+              <tr><td>{p.label}</td><td>{p.catalogue}{config.platforms[p.id].catalogue && <> (<code>{config.platforms[p.id].catalogue}</code>)</>}</td><td>{builds[p.id].present ? <a class="status status--embedded" href={href(p.path)}>built, open</a> : <span class="status status--not-built">not built</span>}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="keys">
+      <h2 id="keys">Keyboard</h2>
+      <ul class="plain">
+        <li><kbd>/</kbd> focuses search; <kbd>↑</kbd> <kbd>↓</kbd> move through results; <kbd>Return</kbd> opens one; <kbd>Esc</kbd> clears.</li>
+        <li><kbd>Tab</kbd> reaches every control; the platform tabs on a component page take <kbd>←</kbd> <kbd>→</kbd>.</li>
+      </ul>
+    </section>
+  </div>
 </Page>

@@ -1,5 +1,6 @@
 {
   "name": "Example",
+  "icon": "icon.svg",
   "tokens": "design-system/tokens",
   "contracts": "design-system/contracts",
   "themes": [
