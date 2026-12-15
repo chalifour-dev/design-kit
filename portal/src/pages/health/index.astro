@@ -169,13 +169,13 @@ const additionCount = platforms.reduce((n, p) => n + health.unauthorized.additio
     </ul>
     {health.undocumentedDifferences.length > 0 && (
       <>
-        <h3>Undocumented</h3>
+        <h3 class="subhead">Undocumented</h3>
         <ul class="plain">{health.undocumentedDifferences.map((d: Difference) => <li><a href={differenceHref(d)}><code>{differenceLabel(d)}</code></a>: {d.platforms.join(', ')} only</li>)}</ul>
       </>
     )}
     {health.documentedDifferences.length > 0 && (
       <>
-        <h3>Documented</h3>
+        <h3 class="subhead">Documented</h3>
         <ul class="plain">{health.documentedDifferences.map((d: Difference) => <li><a href={differenceHref(d)}><code>{differenceLabel(d)}</code></a>: {d.platforms.join(', ')} only. {d.note}</li>)}</ul>
       </>
     )}

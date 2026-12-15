@@ -118,6 +118,28 @@ test('density: on a phone, section headings stay below the page heading', async 
   await page.close();
 });
 
+test('type follows the reader\'s default font size', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await page.goto(`${origin}/components/button/`, { waitUntil: 'networkidle' });
+  await page.addStyleTag({ content: 'html { font-size: 20px; }' });
+  const [body, nav] = await page.evaluate(() => [document.body, document.querySelector('.nav a')].map((e) => parseFloat(getComputedStyle(e).fontSize)));
+  assert.equal(body, 20, 'body text should be 1rem');
+  assert.equal(nav, 17.5, 'chrome text should be 0.875rem');
+  await page.close();
+});
+
+test('prefers-contrast: more raises secondary text to full ink', async () => {
+  const context = await browser.newContext({ contrast: 'more' });
+  const page = await context.newPage();
+  for (const theme of ['light', 'dark']) {
+    await page.goto(`${origin}/components/button/?theme=${theme}`, { waitUntil: 'networkidle' });
+    const [ink, ink2, ink3] = await page.evaluate(() => ['--p-color-ink', '--p-color-ink-2', '--p-color-ink-3'].map((v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim()));
+    assert.equal(ink2, ink, theme);
+    assert.equal(ink3, ink, theme);
+  }
+  await context.close();
+});
+
 test('density: a coarse pointer gets 44px controls', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 900 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
