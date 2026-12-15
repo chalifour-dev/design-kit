@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -14,10 +14,10 @@ const PACKAGE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ROOT = process.cwd();
 const registry = JSON.parse(readFileSync(path.join(ROOT, 'design-system/contracts/build/registry.json'), 'utf8'));
 const work = mkdtempSync(path.join(tmpdir(), 'portal-site-'));
-const env = { ...process.env, DESIGN_ROOT: ROOT, SOURCE_SHA: '0123456789abcdef0123456789abcdef01234567' };
+const env = { ...process.env, SOURCE_SHA: '0123456789abcdef0123456789abcdef01234567' };
 
-function build(out, args = []) {
-  execFileSync('node', [path.join(PACKAGE, 'scripts/build.mjs'), '--out', out, ...args], { env, stdio: 'pipe' });
+function build(out, args = [], root = ROOT) {
+  execFileSync('node', [path.join(PACKAGE, 'scripts/build.mjs'), '--out', out, ...args], { env: { ...env, DESIGN_ROOT: root }, stdio: 'pipe' });
   return out;
 }
 
@@ -74,8 +74,23 @@ test('every page names the exact source commit', () => {
 test('every registry component and pattern has a page; every scenario has an entry', () => {
   for (const c of registry.components) {
     const page = read(plain, `components/${c.id}/index.html`);
+    const preview = page.match(/<section aria-labelledby="preview">([\s\S]*?)<\/section>/)[1];
+    assert.doesNotMatch(preview, /class="controls"|<select\b|type="radio"/);
+    const section = page.match(/<section aria-labelledby="scenarios">([\s\S]*?)<\/section>/);
+    if (c.visualScenarios.length) {
+      assert.match(page.slice(page.indexOf(preview) + preview.length), /^<\/section>\s*<section aria-labelledby="scenarios">[\s\S]*?<\/section>\s*<section aria-labelledby="platforms">/);
+      assert.match(section[1], /<h2 id="scenarios">Scenarios<\/h2>\s*<ul\b/);
+      const items = [...section[1].matchAll(/<li>\s*<a href="([^"]+)"[^>]*>([^<]+)<\/a>\s*<span>([^<]*)<\/span>\s*<\/li>/g)];
+      assert.equal(items.length, [...section[1].matchAll(/<li\b/g)].length);
+      assert.deepEqual(items.map(([, url, id, description]) => ({ url, id, description })),
+        c.visualScenarios.map(({ id, description }) => ({
+          url: `/components/${c.id}/?scenario=${encodeURIComponent(id)}`, id, description,
+        })));
+    } else {
+      assert.equal(section, null);
+      assert.match(preview, /This component has no visual scenarios yet/);
+    }
     for (const s of c.visualScenarios) {
-      assert.match(page, new RegExp(`<option value="${s.id}"`), s.id);
       assert.match(read(plain, 'coverage/index.html'), new RegExp(s.id.replace('/', '\\/')), s.id);
     }
     assert.match(read(plain, 'components/index.html'), new RegExp(`/components/${c.id}/`));
@@ -83,6 +98,19 @@ test('every registry component and pattern has a page; every scenario has an ent
   for (const p of registry.patterns) assert.ok(read(plain, `patterns/${p.id}/index.html`).includes(p.name));
   const search = JSON.parse(read(plain, 'search.json'));
   for (const c of registry.components) assert.ok(search.some((e) => e.href === `/components/${c.id}/`));
+});
+
+test('a component without scenarios keeps its empty preview and has no Scenarios section', () => {
+  const root = path.join(work, 'empty-example');
+  cpSync(ROOT, root, { recursive: true });
+  const fixture = structuredClone(registry);
+  const component = fixture.components[0];
+  component.visualScenarios = [];
+  writeFileSync(path.join(root, 'design-system/contracts/build/registry.json'), JSON.stringify(fixture));
+  const out = build(path.join(work, 'empty'), ['--storybook', 'none', '--widgetbook', 'none'], root);
+  const page = read(out, `components/${component.id}/index.html`);
+  assert.match(page, /This component has no visual scenarios yet/);
+  assert.doesNotMatch(page, /aria-labelledby="scenarios"|data-scenario-link/);
 });
 
 test('without catalogue builds no preview is embedded and each says it is not built', () => {
@@ -107,7 +135,7 @@ test('with catalogue builds both previews embed and the builds are copied in', (
 test('a scenario the supplied catalogue lacks is reported, not faked', () => {
   const page = read(full, 'components/button/index.html');
   const data = JSON.parse(page.match(/data-scenarios="([^"]*)"/)[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&'));
-  assert.equal(data[omitted].previews.web.state, 'missing');
+  assert.equal(data[omitted].web.state, 'missing');
   const health = read(full, 'health/index.html');
   assert.match(health, new RegExp(`${webScenarios.length - 1} of ${webScenarios.length}`));
 });
@@ -123,6 +151,7 @@ test('under a base path every link, asset and preview carries it', () => {
   const page = read(based, 'components/button/index.html');
   assert.match(page, /<html[^>]*data-base="\/kit"/);
   assert.match(page, /href="\/kit\/components\/"/);
+  assert.ok(page.includes('href="/kit/components/button/?scenario=button%2Fprimary"'));
   assert.match(page, /src="\/kit\/storybook\/iframe\.html\?id=button--primary/);
   assert.doesNotMatch(page, /(href|src)="\/(?!kit\/)[a-z_]/);
   for (const f of files(based).filter((x) => x.endsWith('.html') && !x.startsWith('storybook/') && !x.startsWith('widgetbook/'))) {

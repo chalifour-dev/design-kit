@@ -2,32 +2,28 @@
 const root = document.querySelector('[data-previews]');
 if (root) {
     const scenarios = JSON.parse(root.dataset.scenarios ?? '{}');
-    const select = root.querySelector('[data-scenario-select]');
-    const radios = [...root.querySelectorAll('input[name="preview-theme"]')];
-    const description = root.querySelector('[data-scenario-description]');
+    const links = [...document.querySelectorAll('[data-scenario-link]')];
+    const themes = JSON.parse(root.dataset.themes);
     const tabs = [...root.querySelectorAll('[data-tab]')];
     const panels = [...root.querySelectorAll('.preview')];
     const labels = { embedded: 'embedded', 'not-built': 'not built', missing: 'not in catalogue', 'not-in-scenario': 'no scenario' };
     const params = new URLSearchParams(location.search);
-    if (params.get('scenario') && scenarios[params.get('scenario')])
-        select.value = params.get('scenario');
-    const initialTheme = params.get('preview-theme') ?? document.documentElement.dataset.theme;
-    for (const r of radios)
-        r.checked = r.value === initialTheme;
-    if (!radios.some((r) => r.checked))
-        radios[0].checked = true;
-    const theme = () => radios.find((r) => r.checked)?.value ?? radios[0].value;
+    const requestedScenario = params.get('scenario');
+    let id = Object.hasOwn(scenarios, requestedScenario) ? requestedScenario : links[0].dataset.scenarioLink;
+    const portalTheme = document.documentElement.dataset.theme;
+    const requestedTheme = params.get('preview-theme');
+    let theme = themes.includes(requestedTheme) ? requestedTheme : themes.includes(portalTheme) ? portalTheme : themes[0];
     const render = () => {
-        const id = select.value;
-        const scenario = scenarios[id];
-        if (!scenario)
-            return;
-        if (description)
-            description.textContent = scenario.description;
+        for (const link of links) {
+            if (link.dataset.scenarioLink === id)
+                link.setAttribute('aria-current', 'true');
+            else
+                link.removeAttribute('aria-current');
+        }
         for (const panel of panels) {
             const platform = panel.dataset.platform;
-            const preview = scenario.previews[platform];
-            const url = preview.urls[theme()];
+            const preview = scenarios[id][platform];
+            const url = preview.urls[theme];
             let frame = panel.querySelector('iframe');
             // A Widgetbook URL differs from the last only in its fragment, which
             // would not reload the Flutter app; a fresh element always loads.
@@ -61,7 +57,7 @@ if (root) {
         }
         const url = new URL(location.href);
         url.searchParams.set('scenario', id);
-        url.searchParams.set('preview-theme', theme());
+        url.searchParams.set('preview-theme', theme);
         history.replaceState(null, '', url);
     };
     const selectTab = (tab, focus = false) => {
@@ -98,15 +94,20 @@ if (root) {
         selectTab(tabs[0]);
     // The portal's theme switch carries the previews with it.
     document.addEventListener('portal-theme', (e) => {
-        const radio = radios.find((r) => r.value === e.detail);
-        if (radio && !radio.checked) {
-            radio.checked = true;
+        if (themes.includes(e.detail) && theme !== e.detail) {
+            theme = e.detail;
             render();
         }
     });
-    select.addEventListener('change', render);
-    for (const r of radios)
-        r.addEventListener('change', render);
+    for (const link of links) {
+        link.addEventListener('click', (e) => {
+            if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+                return;
+            e.preventDefault();
+            id = link.dataset.scenarioLink;
+            render();
+        });
+    }
     render();
 }
 export {};
