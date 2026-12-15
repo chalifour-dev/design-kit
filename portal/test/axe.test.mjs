@@ -63,6 +63,14 @@ for (const width of [1280, 390]) {
         const result = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
         const violations = result.violations.map((v) => `${url} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
         assert.deepEqual(violations, [], violations.join('\n'));
+        if (url === '/components/') {
+          await page.getByRole('button', { name: 'Search the design system' }).click();
+          await page.getByRole('combobox', { name: 'Search the design system' }).fill('button');
+          await page.getByRole('listbox', { name: 'Results' }).waitFor();
+          const modal = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
+          assert.deepEqual(modal.violations.map((v) => v.id), [], 'open search dialog');
+          await page.keyboard.press('Escape');
+        }
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         assert.ok(overflow <= 0, `${url} scrolls sideways by ${overflow}px at ${width}px`);
       }
@@ -145,10 +153,13 @@ test('density: a coarse pointer gets 44px controls', async () => {
   const page = await context.newPage();
   await page.goto(`${origin}/components/button/`, { waitUntil: 'networkidle' });
   assert.ok(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'the emulated phone should report a coarse pointer');
-  for (const sel of ['.icon-button', 'input[type="search"]', 'select', '.platform-tabs button']) {
-    const height = await page.locator(sel).first().evaluate((e) => e.getBoundingClientRect().height);
+  for (const sel of ['.icon-button', 'select', '.platform-tabs button']) {
+    const height = await page.locator(`${sel}:visible`).first().evaluate((e) => e.getBoundingClientRect().height);
     assert.ok(height >= 44, `${sel} is ${height}px tall on a touch screen; touch targets are 44px`);
   }
+  await page.getByRole('button', { name: 'Search the design system' }).tap();
+  const search = page.getByRole('combobox', { name: 'Search the design system' });
+  assert.equal((await search.boundingBox()).height, 44);
   await context.close();
 });
 
@@ -173,14 +184,142 @@ test('the shared controls drive both previews; narrow screens get platform tabs'
   await page.close();
 });
 
-test('the site search is reachable by keyboard', async () => {
+test('the header stays on one row and the nav scrolls independently', async () => {
   const page = await browser.newPage();
-  await page.goto(`${origin}/`, { waitUntil: 'networkidle' });
-  await page.keyboard.press('/');
-  await page.keyboard.type('button');
-  await page.waitForSelector('#site-search-results [role="option"]');
+  await page.goto(`${origin}/components/`);
+  await page.evaluate(() => document.fonts.ready);
+  const links = page.getByRole('navigation', { name: 'Portal' }).getByRole('link');
+  for (const width of [1280, 1041, 1040, 901, 900, 899, 640, 390, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    const [brand, nav, tools] = await Promise.all(
+      ['.top .brand', '.top-nav', '.top-tools'].map((sel) => page.locator(sel).boundingBox()),
+    );
+    const center = ({ y, height }) => y + height / 2;
+    assert.ok(Math.abs(center(brand) - center(nav)) < 1, `nav alignment at ${width}px`);
+    assert.ok(Math.abs(center(tools) - center(nav)) < 1, `tools alignment at ${width}px`);
+    assert.ok(brand.x + brand.width <= nav.x && nav.x + nav.width <= tools.x, `overlap at ${width}px`);
+    assert.ok(tools.x + tools.width <= width, `clipped tools at ${width}px`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    if (width <= 390) {
+      await links.first().focus();
+      for (let i = 1; i < await links.count(); i++) {
+        await page.keyboard.press('Tab');
+      }
+      assert.ok(await links.last().evaluate((link) => {
+        const nav = link.closest('nav').getBoundingClientRect();
+        const bounds = link.getBoundingClientRect();
+        return link === document.activeElement && bounds.left >= nav.left && bounds.right <= nav.right;
+      }), `tab to last link at ${width}px`);
+    }
+  }
+  await page.setViewportSize({ width: 901, height: 700 });
+  await page.evaluate(() => scrollTo(0, 100));
+  const header = await page.locator('.top').boundingBox();
+  const sidebar = await page.locator('.side').boundingBox();
+  assert.equal(header.y, 0);
+  assert.equal(sidebar.y, header.height);
+  await page.close();
+});
+
+test('the search dialog traps focus, restores it, and keeps keyboard search behavior', async () => {
+  const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
+  await page.goto(`${origin}/components/`);
+  const opener = page.getByRole('button', { name: 'Search the design system' });
+  const dialog = page.getByRole('dialog', { name: 'Search the design system' });
+  const input = dialog.getByRole('combobox', { name: 'Search the design system' });
+  const results = dialog.getByRole('listbox');
+  const options = results.getByRole('option');
+  const close = dialog.getByRole('button', { name: 'Close' });
+  const focused = (locator) => locator.evaluate((e) => e === document.activeElement);
+  assert.equal(await page.locator('.top input').count(), 0);
+  await opener.click();
+  assert.ok(await dialog.evaluate((e) => e.matches(':modal')));
+  assert.ok(await focused(input));
+  await page.keyboard.press('Tab');
+  assert.ok(await focused(close));
+  await page.keyboard.press('Tab');
+  assert.ok(await focused(input));
+  await page.keyboard.press('Shift+Tab');
+  assert.ok(await focused(close));
+  await page.keyboard.press('Shift+Tab');
+  assert.ok(await focused(input));
+
+  await input.fill('BuTtOn');
+  await options.first().waitFor();
+  assert.equal(await input.getAttribute('aria-expanded'), 'true');
+  assert.equal(await options.first().textContent(), 'ButtonComponent');
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await options.last().getAttribute('aria-selected'), 'true');
+  assert.equal(await input.getAttribute('aria-activedescendant'), await options.last().getAttribute('id'));
   await page.keyboard.press('ArrowDown');
+  assert.equal(await options.first().getAttribute('aria-selected'), 'true');
+
+  await page.keyboard.press('Escape');
+  assert.ok(!(await dialog.isVisible()));
+  assert.ok(await focused(opener));
+  await page.keyboard.press('Space');
+  assert.equal(await input.inputValue(), '');
+  assert.ok(!(await results.isVisible()));
+  await close.click();
+  assert.ok(await focused(opener));
+
+  const navLink = page.getByRole('navigation', { name: 'Portal' }).getByRole('link').first();
+  await navLink.focus();
+  await page.keyboard.press('/');
+  await close.click();
+  assert.ok(await focused(navLink));
+  await page.setViewportSize({ width: 1280, height: 700 });
+  const filter = page.locator('#side-filter');
+  await filter.focus();
+  await page.keyboard.press('/');
+  assert.equal(await filter.inputValue(), '/');
+  assert.ok(!(await dialog.isVisible()));
+
+  await opener.click();
+  await input.fill('zzz-no-matching-entry');
+  await results.getByText('No matches', { exact: true }).waitFor();
+  await input.fill('');
+  assert.ok(!(await results.isVisible()));
+  assert.equal(await input.getAttribute('aria-expanded'), 'false');
+  assert.equal(await input.getAttribute('aria-activedescendant'), null);
+  await input.fill('button');
+  await options.first().waitFor();
   await page.keyboard.press('Enter');
-  await page.waitForURL(/\/components\/button\//);
+  await page.waitForURL('**/components/button/');
+  await page.close();
+});
+
+test('a pending search cannot repopulate a cleared or reopened dialog', async () => {
+  const page = await browser.newPage();
+  let release;
+  const paused = new Promise((resolve) => { release = resolve; });
+  let requests = 0;
+  await page.route('**/search.json', async (route) => {
+    requests++;
+    await paused;
+    await route.continue();
+  });
+  await page.goto(`${origin}/components/`);
+  assert.equal(requests, 0);
+  const opener = page.getByRole('button', { name: 'Search the design system' });
+  const input = page.getByRole('combobox', { name: 'Search the design system' });
+  await opener.click();
+  const requested = page.waitForRequest('**/search.json');
+  await input.fill('button');
+  await requested;
+  await input.fill('');
+  await page.keyboard.press('Escape');
+  await opener.click();
+  const response = page.waitForResponse('**/search.json');
+  release();
+  await (await response).finished();
+  await input.fill('zzz-no-matching-entry');
+  await page.getByRole('option', { name: 'No matches' }).waitFor();
+  assert.equal(requests, 1);
+  await page.keyboard.press('Escape');
+  await opener.click();
+  assert.equal(await input.inputValue(), '');
+  assert.equal(await input.getAttribute('aria-expanded'), 'false');
+  assert.ok(!(await page.locator('#site-search-results').isVisible()));
   await page.close();
 });
