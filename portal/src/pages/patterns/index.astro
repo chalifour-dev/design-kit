@@ -22,7 +22,7 @@ const previewUrls = (urls: Record<string, string>) =>
               {p.previews.map(({ label, urls }: { label: string; urls: Record<string, string> }) => (
                 <figure>
                   <figcaption>{label}</figcaption>
-                  <div class="tile-stage tile-stage--live" aria-hidden="true" inert data-thumb={previewUrls(urls)}>
+                  <div class="tile-stage tile-stage--live" aria-hidden="true" inert data-tile-preview={previewUrls(urls)}>
                     <iframe title={`${label} rendering of ${p.name}`} loading="lazy" tabindex="-1"></iframe>
                   </div>
                 </figure>

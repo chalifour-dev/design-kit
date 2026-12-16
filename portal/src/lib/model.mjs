@@ -8,7 +8,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { foundations, parseTokenCss, resolveToken } from './tokens.mjs';
-import { PLATFORMS as ALL_PLATFORMS, patternPreviews, rendersScenario, storybookUrl, widgetbookUrl } from './previews.mjs';
+import { PLATFORMS as ALL_PLATFORMS, patternPreviewKey, patternPreviews, rendersScenario, storybookUrl, widgetbookUrl } from './previews.mjs';
 import { findRoot, loadConfig } from '../../../cli/lib/config.mjs';
 
 export const PACKAGE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -178,7 +178,10 @@ function walk(dir, ext) {
 const rel = (root, abs) => path.relative(root, abs).split(path.sep).join('/');
 
 /** Design-system health (plan §15), computed from the registry and the repository. */
-export function computeHealth({ registry, discovered, builds, platforms: PLATFORMS = ALL_PLATFORMS }) {
+export function computeHealth({
+  registry, discovered, builds, platforms: PLATFORMS = ALL_PLATFORMS,
+  patternKeys = new Set(registry.patterns.map((pattern) => patternPreviewKey(pattern.id))),
+}) {
   const components = registry.components;
   const ratio = (numerator, denominator) => ({ numerator, denominator, percent: denominator ? Math.round((numerator / denominator) * 1000) / 10 : null });
 
@@ -194,7 +197,7 @@ export function computeHealth({ registry, discovered, builds, platforms: PLATFOR
     const implemented = components.filter((c) => c.platforms[platform]?.status === 'implemented');
     const withScenario = implemented.filter((c) => c.visualScenarios.some((s) => s.platforms.includes(platform)));
     const scenarios = implemented.flatMap((c) => c.visualScenarios.filter((s) => s.platforms.includes(platform)));
-    const rendered = scenarios.map((s) => rendersScenario(builds[platform], platform, s.id));
+    const rendered = scenarios.map((s) => rendersScenario(builds[platform], platform, s.id, patternKeys));
     scenarioCoverage[platform] = {
       components: ratio(withScenario.length, implemented.length),
       scenarios: scenarios.length,
@@ -260,6 +263,7 @@ export function loadModel({ root = ROOT, storybookDir = null, widgetbookDir = nu
     values: discoverUnauthorizedValues(root),
   };
 
+  const patternKeys = new Set(registry.patterns.map((pattern) => patternPreviewKey(pattern.id)));
   const components = registry.components
     .map((entry) => {
       const contract = readJson(path.join(root, entry.contract));
@@ -269,9 +273,15 @@ export function loadModel({ root = ROOT, storybookDir = null, widgetbookDir = nu
           PLATFORMS.map((platform) => {
             const build = builds[platform];
             const listed = s.platforms.includes(platform);
-            const renders = rendersScenario(build, platform, s.id);
+            const reserved = patternKeys.has(s.id);
+            const renders = rendersScenario(build, platform, s.id, patternKeys);
             const state = !listed ? 'not-in-scenario' : !build.present ? 'not-built' : renders === false ? 'missing' : 'embedded';
-            const urls = !listed ? Object.fromEntries(themes.map((t) => [t, null])) : Object.fromEntries(themes.map((t) => [t, platform === 'web' ? storybookUrl(s.id, t) : widgetbookUrl(s.id, t, entry.platforms.flutter?.catalogue, build.map)]));
+            const urls = Object.fromEntries(themes.map((theme) => [
+              theme,
+              !listed || reserved ? null : platform === 'web'
+                ? storybookUrl(s.id, theme)
+                : widgetbookUrl(s.id, theme, entry.platforms.flutter?.catalogue, build.map),
+            ]));
             return [platform, { state, urls }];
           }),
         ),
@@ -311,6 +321,6 @@ export function loadModel({ root = ROOT, storybookDir = null, widgetbookDir = nu
     foundations: foundations(tokens, { themes, prefix: config.cssPrefix }),
     components,
     patterns,
-    health: computeHealth({ registry, discovered, builds, platforms: PLATFORMS }),
+    health: computeHealth({ registry, discovered, builds, platforms: PLATFORMS, patternKeys }),
   };
 }

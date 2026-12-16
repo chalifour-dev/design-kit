@@ -105,8 +105,11 @@ For a pattern contract with ID `<pattern-id>`, publish the key
 Each matching build supplies one labelled, illustrative preview. A missing
 manifest or key leaves that slot out. The card's text and detail link remain
 available with or without previews. Consumers keep their existing pattern
-contracts and component scenarios. Pattern keys belong in the catalogue
-manifests and have no effect on component coverage.
+contracts and component scenarios. Each registered pattern reserves its exact
+preview key. If a component scenario shares that key, the portal reports that
+scenario as missing from supplied catalogues and excludes it from rendered
+component counts. Choose a different scenario suffix to publish a component
+preview for that component.
 
 For Open Assistant and other consumers, add the matching stories and use cases
 to the consumer's catalogue source and publish the manifests with those builds.

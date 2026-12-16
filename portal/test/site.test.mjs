@@ -223,7 +223,7 @@ test('pattern cards embed only exact catalogue manifest matches and retain their
     assert.ok(card.includes(`${pattern.kind} · uses ${pattern.components.join(', ')}`), dir);
     assert.equal([...card.matchAll(/<iframe\b/g)].length, urls.length, dir);
     assert.equal([...page.matchAll(/<iframe\b/g)].length, urls.length, dir);
-    const destinations = [...card.matchAll(/data-thumb="([^"]*)"/g)].map(([, data]) =>
+    const destinations = [...card.matchAll(/data-tile-preview="([^"]*)"/g)].map(([, data]) =>
       JSON.parse(data.replaceAll('&quot;', '"').replaceAll('&amp;', '&')));
     assert.deepEqual(destinations, urls.map((url) => ({ dark: base + url('dark'), light: base + url('light') })), dir);
   }

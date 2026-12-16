@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { computeHealth, discoverFlutterComponents, discoverFlutterScreens, discoverUnauthorizedValues, discoverWebComponents, discoverWebScreens, inspectBuild, loadModel, sourceCommit } from '../src/lib/model.mjs';
+import { tileRenderings } from '../src/lib/site.mjs';
+import { writeCatalogueFixtures } from './catalogue-fixtures.mjs';
 
 const registry = (components) => ({ components, patterns: [] });
 const button = {
@@ -81,6 +83,44 @@ function fixture(files) {
   }
   return root;
 }
+
+test('a registered pattern owns its preview key on both platforms', () => {
+  const patternId = 'one-primary-action';
+  const componentId = 'pattern-one-primary-action';
+  const collision = `${componentId}/default`;
+  const alternate = `${componentId}/secondary`;
+  const platforms = ['web', 'flutter'];
+  const component = {
+    ...button,
+    id: componentId,
+    contract: `design-system/contracts/components/${componentId}.json`,
+    platforms: { ...button.platforms, flutter: { ...button.platforms.flutter, catalogue: 'actions/preview-button' } },
+    visualScenarios: [collision, alternate].map((id) => ({ id, platforms })),
+  };
+  const pattern = { id: patternId, contract: `design-system/contracts/patterns/${patternId}.json` };
+  const root = fixture({
+    'design-system/contracts/build/registry.json': JSON.stringify({ components: [component], patterns: [pattern] }),
+    'design-system/tokens/build/css/tokens.css': readFileSync('design-system/tokens/build/css/tokens.css'),
+    [component.contract]: JSON.stringify({ tileScenarios: [collision, alternate] }),
+    [pattern.contract]: '{}',
+  });
+  // Put the alternate first so the fixture's omitted web scenario is the spare entry.
+  const catalogue = registry([{ ...component, visualScenarios: [
+    { id: alternate, platforms },
+    { id: `${componentId}/spare`, platforms: ['web'] },
+  ] }]);
+  const { storybook, widgetbook } = writeCatalogueFixtures(path.join(root, 'catalogues'), catalogue);
+  const model = loadModel({ root, storybookDir: storybook, widgetbookDir: widgetbook });
+  assert.deepEqual(model.patterns[0].previews.map(({ label }) => label), ['Storybook', 'Widgetbook']);
+  const [renderedComponent] = model.components;
+  for (const platform of platforms) {
+    const [reserved, available] = renderedComponent.scenarios.map((scenario) => scenario.previews[platform]);
+    assert.deepEqual(reserved, { state: 'missing', urls: { dark: null, light: null } });
+    assert.equal(available.state, 'embedded');
+    assert.deepEqual(model.health.scenarioCoverage[platform].rendered, { numerator: 1, denominator: 2, percent: 50 });
+  }
+  assert.deepEqual(tileRenderings(renderedComponent).map(({ scenario }) => scenario), [alternate]);
+});
 
 test('routed screens come from the router, with their template and screen scenarios', () => {
   const root = fixture({

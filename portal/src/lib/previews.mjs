@@ -74,10 +74,12 @@ function widgetbookPreviewUrl(nodePath, theme, map) {
 /**
  * Whether a supplied catalogue build renders the scenario: `true` when the
  * build's own index lists it, `false` when it does not, `null` when the build
- * is absent or carries no index to check against.
+ * is absent or carries no index to check against. In a supplied build, keys
+ * reserved by registered patterns count as missing for component scenarios.
  */
-export function rendersScenario(build, platform, scenarioId) {
+export function rendersScenario(build, platform, scenarioId, patternKeys) {
   if (!build?.present) return null;
+  if (patternKeys?.has(scenarioId)) return false;
   if (platform === 'web') {
     if (!build.storyIds) return null;
     return build.storyIds.includes(storyIdForScenario(scenarioId));
@@ -86,11 +88,13 @@ export function rendersScenario(build, platform, scenarioId) {
   return Object.hasOwn(build.map.scenarios, scenarioId);
 }
 
+export const patternPreviewKey = (patternId) => `pattern-${patternId}/default`;
+
 /** Pattern cards require a positive manifest match. Pattern IDs follow the
  * pattern contract schema, independently of component scenario IDs.
  */
 export function patternPreviews(patternId, builds, platforms, themes) {
-  const key = `pattern-${patternId}/default`;
+  const key = patternPreviewKey(patternId);
   const storyId = key.replace('/', '--');
   const map = builds.flutter.map;
   const previews = [];
