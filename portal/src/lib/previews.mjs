@@ -74,12 +74,12 @@ function widgetbookPreviewUrl(nodePath, theme, map) {
 /**
  * Whether a supplied catalogue build renders the scenario: `true` when the
  * build's own index lists it, `false` when it does not, `null` when the build
- * is absent or carries no index to check against. In a supplied build, keys
- * reserved by registered patterns count as missing for component scenarios.
+ * is absent or carries no index to check against. Entries claimed by a
+ * pattern preview count as missing for component scenarios.
  */
 export function rendersScenario(build, platform, scenarioId, patternKeys) {
   if (!build?.present) return null;
-  if (patternKeys?.has(scenarioId)) return false;
+  if (patternClaimsScenario(build, platform, scenarioId, patternKeys)) return false;
   if (platform === 'web') {
     if (!build.storyIds) return null;
     return build.storyIds.includes(storyIdForScenario(scenarioId));
@@ -90,26 +90,34 @@ export function rendersScenario(build, platform, scenarioId, patternKeys) {
 
 export const patternPreviewKey = (patternId) => `pattern-${patternId}/default`;
 
-/** Pattern cards require a positive manifest match. Pattern IDs follow the
- * pattern contract schema, independently of component scenario IDs.
- */
+function patternPreviewDestination(build, platform, key) {
+  if (!build?.present) return null;
+  if (platform === 'web') {
+    // Pattern IDs follow the pattern contract schema independently of scenario IDs.
+    const storyId = key.replace('/', '--');
+    return build.storyIds?.includes(storyId) ? storyId : null;
+  }
+  const scenarios = build.map?.scenarios;
+  const nodePath = scenarios && Object.hasOwn(scenarios, key) ? scenarios[key] : null;
+  return typeof nodePath === 'string' && nodePath.trim() ? nodePath : null;
+}
+
+export function patternClaimsScenario(build, platform, scenarioId, patternKeys) {
+  return patternKeys?.has(scenarioId) && patternPreviewDestination(build, platform, scenarioId) !== null;
+}
+
+/** Pattern cards require a positive manifest match on each platform. */
 export function patternPreviews(patternId, builds, platforms, themes) {
   const key = patternPreviewKey(patternId);
-  const storyId = key.replace('/', '--');
-  const map = builds.flutter.map;
-  const previews = [];
-  if (platforms.includes('web') && builds.web.storyIds?.includes(storyId)) {
-    previews.push({
-      label: 'Storybook',
-      urls: Object.fromEntries(themes.map((theme) => [theme, storybookStoryUrl(storyId, theme)])),
-    });
-  }
-  const nodePath = map?.scenarios && Object.hasOwn(map.scenarios, key) ? map.scenarios[key] : null;
-  if (platforms.includes('flutter') && typeof nodePath === 'string' && nodePath.trim()) {
-    previews.push({
-      label: 'Widgetbook',
-      urls: Object.fromEntries(themes.map((theme) => [theme, widgetbookPreviewUrl(nodePath, theme, map)])),
-    });
-  }
-  return previews;
+  return ['web', 'flutter'].filter((platform) => platforms.includes(platform)).flatMap((platform) => {
+    const build = builds[platform];
+    const destination = patternPreviewDestination(build, platform, key);
+    if (!destination) return [];
+    return [{
+      label: platform === 'web' ? 'Storybook' : 'Widgetbook',
+      urls: Object.fromEntries(themes.map((theme) => [theme, platform === 'web'
+        ? storybookStoryUrl(destination, theme)
+        : widgetbookPreviewUrl(destination, theme, build.map)])),
+    }];
+  });
 }

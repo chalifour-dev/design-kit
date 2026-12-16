@@ -8,7 +8,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { foundations, parseTokenCss, resolveToken } from './tokens.mjs';
-import { PLATFORMS as ALL_PLATFORMS, patternPreviewKey, patternPreviews, rendersScenario, storybookUrl, widgetbookUrl } from './previews.mjs';
+import { PLATFORMS as ALL_PLATFORMS, patternClaimsScenario, patternPreviewKey, patternPreviews, rendersScenario, storybookUrl, widgetbookUrl } from './previews.mjs';
 import { findRoot, loadConfig } from '../../../cli/lib/config.mjs';
 
 export const PACKAGE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -273,7 +273,7 @@ export function loadModel({ root = ROOT, storybookDir = null, widgetbookDir = nu
           PLATFORMS.map((platform) => {
             const build = builds[platform];
             const listed = s.platforms.includes(platform);
-            const reserved = patternKeys.has(s.id);
+            const reserved = patternClaimsScenario(build, platform, s.id, patternKeys);
             const renders = rendersScenario(build, platform, s.id, patternKeys);
             const state = !listed ? 'not-in-scenario' : !build.present ? 'not-built' : renders === false ? 'missing' : 'embedded';
             const urls = Object.fromEntries(themes.map((theme) => [

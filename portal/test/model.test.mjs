@@ -84,7 +84,7 @@ function fixture(files) {
   return root;
 }
 
-test('a registered pattern owns its preview key on both platforms', () => {
+test('a pattern claims its preview key only in catalogues with a matching entry', () => {
   const patternId = 'one-primary-action';
   const componentId = 'pattern-one-primary-action';
   const collision = `${componentId}/default`;
@@ -120,6 +120,26 @@ test('a registered pattern owns its preview key on both platforms', () => {
     assert.deepEqual(model.health.scenarioCoverage[platform].rendered, { numerator: 1, denominator: 2, percent: 50 });
   }
   assert.deepEqual(tileRenderings(renderedComponent).map(({ scenario }) => scenario), [alternate]);
+
+  const legacy = writeCatalogueFixtures(path.join(root, 'legacy'), catalogue, { manifest: false });
+  const unmatched = writeCatalogueFixtures(path.join(root, 'unmatched'), catalogue, { pattern: false });
+  const registryFile = path.join(root, 'design-system/contracts/build/registry.json');
+  for (const [platform, options, labels] of [
+    ['web', { storybookDir: legacy.storybook, widgetbookDir: widgetbook }, ['Widgetbook']],
+    ['flutter', { storybookDir: storybook, widgetbookDir: legacy.widgetbook }, ['Storybook']],
+    ['web', { storybookDir: unmatched.storybook, widgetbookDir: widgetbook }, ['Widgetbook']],
+    ['flutter', { storybookDir: storybook, widgetbookDir: unmatched.widgetbook }, ['Storybook']],
+  ]) {
+    const withPattern = loadModel({ root, ...options });
+    writeFileSync(registryFile, JSON.stringify(registry([component])));
+    const withoutPattern = loadModel({ root, ...options });
+    writeFileSync(registryFile, JSON.stringify({ components: [component], patterns: [pattern] }));
+
+    assert.deepEqual(withPattern.patterns[0].previews.map(({ label }) => label), labels);
+    assert.deepEqual(withPattern.components[0].scenarios[0].previews[platform],
+      withoutPattern.components[0].scenarios[0].previews[platform]);
+    assert.deepEqual(withPattern.health.scenarioCoverage[platform], withoutPattern.health.scenarioCoverage[platform]);
+  }
 });
 
 test('routed screens come from the router, with their template and screen scenarios', () => {

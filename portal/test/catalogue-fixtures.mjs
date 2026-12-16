@@ -24,7 +24,18 @@ function frame(label, base, query, key, value) {
     const params = new URLSearchParams(${query});
     const dark = params.get('globals') === 'theme:dark' || params.get('theme') === '{name:Dark}';
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-    if (params.get('${key}') === '${value}') document.body.append(document.querySelector('template').content.cloneNode(true));
+    if (params.get('${key}') === '${value}') {
+      document.body.append(document.querySelector('template').content.cloneNode(true));
+      if ('${label}' === 'Widgetbook') {
+        // Flutter can request focus during bootstrap and after the frame loads.
+        const requestFocus = () => document.querySelector('button').focus();
+        requestFocus();
+        window.addEventListener('load', () => setTimeout(() => {
+          requestFocus();
+          document.body.dataset.focusAttempted = 'true';
+        }));
+      }
+    }
   </script></body></html>`;
 }
 

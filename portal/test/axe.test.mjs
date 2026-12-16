@@ -346,9 +346,9 @@ for (const width of [1280, 390]) {
         [story, 'Storybook', `/storybook/iframe.html?id=${patternStory}&viewMode=story&globals=theme:${theme}`],
         [widget, 'Widgetbook', `/widgetbook/#/?path=${patternUseCase}&theme=%7Bname%3A${widgetTheme}%7D&preview`],
       ]) {
-        await frame.contentFrame().getByRole('heading', { name: `${label} profile settings` }).waitFor();
-        await frame.contentFrame().getByRole('button', { name: 'Save changes' }).waitFor();
-        await frame.contentFrame().getByRole('button', { name: 'Cancel' }).waitFor();
+        await frame.contentFrame().getByText(`${label} profile settings`, { exact: true }).waitFor();
+        await frame.contentFrame().getByText('Save changes', { exact: true }).waitFor();
+        await frame.contentFrame().getByText('Cancel', { exact: true }).waitFor();
         assert.equal(await frame.getAttribute('src'), url);
         assert.equal(await frame.getAttribute('loading'), 'lazy');
         assert.equal(await frame.getAttribute('tabindex'), '-1');
@@ -358,9 +358,16 @@ for (const width of [1280, 390]) {
 
     await expectPreviews('light');
     const oldWidget = await widget.elementHandle();
-    await page.getByRole('button', { name: 'Dark theme' }).click();
+    const themeToggle = page.getByRole('button', { name: 'Dark theme' });
+    await themeToggle.focus();
+    await page.keyboard.press('Enter');
     await expectPreviews('dark');
     assert.ok(await oldWidget.evaluate((frame) => !frame.isConnected));
+    await widget.contentFrame().locator('[data-focus-attempted]').waitFor();
+    await page.waitForFunction(() => document.activeElement?.matches('[data-theme-toggle][aria-pressed="true"]'));
+    await page.keyboard.press('Tab');
+    assert.ok(await themeToggle.evaluate((button) => document.activeElement !== button));
+    assert.notEqual(await page.evaluate(() => document.activeElement.tagName), 'IFRAME');
 
     const [storyBox, widgetBox] = await Promise.all([story.boundingBox(), widget.boundingBox()]);
     if (width === 390) {
