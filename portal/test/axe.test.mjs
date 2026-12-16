@@ -205,15 +205,18 @@ test('scenario links and legacy query parameters drive the previews', async () =
   assert.match(page.url(), /scenario=button%2Fsecondary/);
   assert.equal(await current.textContent(), 'button/secondary');
   assert.ok(await flutter.locator('[data-empty="not-in-scenario"]').isVisible());
-  assert.ok(await web.locator('[data-empty="not-built"]').isVisible());
+  // The fixture Storybook index leaves out the last web scenario.
+  assert.ok(await web.locator('[data-empty="missing"]').isVisible());
 
   await page.reload();
   await current.filter({ hasText: 'button/secondary' }).waitFor();
   assert.ok(await flutter.locator('[data-empty="not-in-scenario"]').isVisible());
   await primary.click();
   assert.equal(await current.textContent(), 'button/primary');
-  for (const panel of [flutter, web])
-    assert.ok(await panel.locator('[data-empty="not-built"]').isVisible());
+  for (const panel of [flutter, web]) {
+    assert.equal(await panel.locator('[data-state-label]').textContent(), 'embedded');
+    assert.ok(await panel.locator('iframe').isVisible());
+  }
 
   await page.goto(`${origin}/coverage/`);
   await page.getByRole('link', { name: 'button/secondary' }).click();
