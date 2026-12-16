@@ -1,5 +1,5 @@
-// Builds the portal twice into temporary directories, once with fake
-// catalogue builds, and checks the generated pages. No Flutter, no Storybook.
+// Builds the portal into temporary directories with and without fake catalogues
+// and checks the generated pages.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { loadModel } from '../src/lib/model.mjs';
+import { tileRenderings } from '../src/lib/site.mjs';
 
 const PACKAGE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The repository the portal documents: the example (these tests run in example/).
@@ -34,16 +36,24 @@ const digest = (dir) =>
 // A fake Storybook that lists every web scenario except the last, and a fake
 // Widgetbook whose scenarios.json lists every flutter scenario.
 const storybook = path.join(work, 'storybook-static');
+const completeStorybook = path.join(work, 'storybook-complete');
+const secondaryStorybook = path.join(work, 'storybook-secondary');
 const widgetbook = path.join(work, 'widgetbook-web');
-mkdirSync(storybook);
 mkdirSync(widgetbook);
-writeFileSync(path.join(storybook, 'iframe.html'), '<!doctype html><title>sb</title>');
 const webScenarios = registry.components.flatMap((c) => c.visualScenarios.filter((s) => s.platforms.includes('web')).map((s) => s.id));
 const omitted = webScenarios.at(-1);
-writeFileSync(
-  path.join(storybook, 'index.json'),
-  JSON.stringify({ entries: Object.fromEntries(webScenarios.slice(0, -1).map((id) => [id.replace('/', '--'), {}])) }),
-);
+for (const [dir, scenarios] of [
+  [storybook, webScenarios.slice(0, -1)],
+  [completeStorybook, webScenarios],
+  [secondaryStorybook, ['button/secondary']],
+]) {
+  mkdirSync(dir);
+  writeFileSync(path.join(dir, 'iframe.html'), '<!doctype html><title>sb</title>');
+  writeFileSync(
+    path.join(dir, 'index.json'),
+    JSON.stringify({ entries: Object.fromEntries(scenarios.map((id) => [id.replace('/', '--'), {}])) }),
+  );
+}
 writeFileSync(path.join(widgetbook, 'index.html'), '<!doctype html><base href="/"><title>wb</title>');
 writeFileSync(
   path.join(widgetbook, 'scenarios.json'),
@@ -58,7 +68,7 @@ writeFileSync(
 const plain = build(path.join(work, 'a'), ['--storybook', 'none', '--widgetbook', 'none']);
 const again = build(path.join(work, 'b'), ['--storybook', 'none', '--widgetbook', 'none']);
 const full = build(path.join(work, 'c'), ['--storybook', storybook, '--widgetbook', widgetbook]);
-const based = build(path.join(work, 'd'), ['--base', '/kit', '--storybook', storybook, '--widgetbook', widgetbook]);
+const based = build(path.join(work, 'd'), ['--base', '/kit', '--storybook', completeStorybook, '--widgetbook', widgetbook]);
 const read = (dir, file) => readFileSync(path.join(dir, file), 'utf8');
 
 test('two builds from the same sources are byte-identical', () => {
@@ -131,14 +141,60 @@ test('under a base path every link, asset and preview carries it', () => {
   assert.match(read(based, 'widgetbook/index.html'), /<base href="\/kit\/widgetbook\/">/);
 });
 
-test('the library groups components by contract category, with a live tile where a catalogue renders one', () => {
-  const plain_ = read(plain, 'components/index.html');
-  assert.match(plain_, /<h2 id="group-actions">Actions<\/h2>/);
-  assert.match(plain_, /<p class="side-heading">Actions<\/p>/);
-  assert.doesNotMatch(plain_, /data-thumb=/);
-  const live = read(full, 'components/index.html');
-  assert.match(live, /data-thumb="[^"]*\/storybook\/iframe\.html\?id=button--primary/);
-  assert.match(live, /<div class="tile-stage tile-stage--live" aria-hidden="true" inert/);
+test('the library groups components and uses their symbols when no catalogues are built', () => {
+  const index = read(plain, 'components/index.html');
+  assert.match(index, /<h2 id="group-actions">Actions<\/h2>/);
+  assert.match(index, /<p class="side-heading">Actions<\/p>/);
+  assert.match(index, /class="tile-symbol"><span>Flutter<\/span>AppButton/);
+  assert.doesNotMatch(index, /data-tile-preview=/);
+});
+
+test('the Button tile renders one Storybook frame per selection, in order, with base-prefixed theme URLs', () => {
+  const index = read(based, 'components/index.html');
+  assert.match(index, /<div class="tile-stage tile-stage--live tile-stage--multi" aria-hidden="true" inert/);
+  const previews = [...index.matchAll(/data-tile-preview="([^"]+)"[^>]*>\s*<iframe title="([^"]+)"/g)];
+  assert.deepEqual(previews.map(([, , title]) => title), [
+    'Storybook rendering of button/secondary',
+    'Storybook rendering of button/primary',
+  ]);
+  for (const [i, [, urls]] of previews.entries()) {
+    const variant = ['secondary', 'primary'][i];
+    const prefix = `/kit/storybook/iframe.html?id=button--${variant}&viewMode=story&globals=theme:`;
+    assert.deepEqual(JSON.parse(urls.replaceAll('&quot;', '"').replaceAll('&amp;', '&')), {
+      light: `${prefix}light`,
+      dark: `${prefix}dark`,
+    });
+  }
+});
+
+test('tile selection skips unavailable scenarios, excludes unselected scenarios and keeps the legacy defaults', () => {
+  const button = (storybookDir, widgetbookDir) => loadModel({ root: ROOT, storybookDir, widgetbookDir })
+    .components.find((component) => component.id === 'button');
+  const selections = (component) => tileRenderings(component).map(({ platform, scenario }) => [platform, scenario]);
+
+  assert.deepEqual(selections(button(secondaryStorybook, widgetbook)), [
+    ['web', 'button/secondary'],
+    ['flutter', 'button/primary'],
+  ]);
+
+  const partial = button(storybook, null);
+  assert.deepEqual(selections(partial), [['web', 'button/primary']]);
+  partial.contract.tileScenarios = ['button/secondary'];
+  assert.deepEqual(selections(partial), []);
+
+  const complete = button(completeStorybook, widgetbook);
+  complete.contract.tileScenarios = ['button/secondary'];
+  assert.deepEqual(selections(complete), [['web', 'button/secondary']]);
+
+  for (const [story, widget, expected] of [
+    [completeStorybook, widgetbook, [['web', 'button/primary']]],
+    [null, widgetbook, [['flutter', 'button/primary']]],
+    [null, null, []],
+  ]) {
+    const component = button(story, widget);
+    delete component.contract.tileScenarios;
+    assert.deepEqual(selections(component), expected);
+  }
 });
 
 test('the icon in design.config.json is the brand and the favicon', () => {

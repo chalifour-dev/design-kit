@@ -29,10 +29,19 @@ pattern, with a search that filters it; long pages get an "On this page" rail
 built from their section headings. The components index groups its tiles, and
 the sidebar its links, by each contract's optional `category` (A to Z, with
 components that have none under Other last; without any category, one
-alphabetical list). A tile shows a live rendering of the component's first
-scenario that a catalogue in the build renders, preferring Storybook over
-Widgetbook, loaded lazily in the portal's theme; otherwise it shows the symbols
-that implement the component.
+alphabetical list).
+
+To choose a component's tile previews, add a top-level `tileScenarios` array
+to its contract, for example `["button/secondary", "button/primary"]`. The
+array must contain at least one entry. Use unique, full IDs from that
+contract's `visualScenarios`. The tile displays the available selections in
+array order and loads them lazily in the portal's theme. For each selected ID
+it uses Storybook if embeddable, then Widgetbook, and skips the ID if neither
+can embed it. If `tileScenarios` is omitted, the tile uses the first
+embeddable Storybook scenario in registry order, then the first embeddable
+Widgetbook scenario. A tile with no renderable preview shows the implementation
+symbols or the component ID. The tile's scenario count includes every declared
+scenario.
 
 Usage code is generated from each contract's `examples`: a Flutter
 `AppButton(...)` call and a website `<Button ... />` element. A platform that

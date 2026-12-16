@@ -95,3 +95,17 @@ test('a pattern may only name contracted components', () => {
   const errors = validate(copy, io);
   assert.ok(errors.some((e) => e.includes('carousel')), errors.join('\n'));
 });
+
+test('tile scenarios are optional and must be unique, full IDs declared by that contract', () => {
+  assert.deepEqual(validate(withButton((c) => { delete c.tileScenarios; }), io), []);
+  for (const [selection, diagnostic] of [
+    [[], '/tileScenarios'],
+    [['button/primary', 'button/primary'], '/tileScenarios'],
+    [['primary'], '/tileScenarios/0'],
+    [['button/missing'], 'button/missing'],
+    [['other/primary'], 'other/primary'],
+  ]) {
+    const errors = validate(withButton((c) => { c.tileScenarios = selection; }), io);
+    assert.ok(errors.some((error) => error.includes('components/button.json') && error.includes(diagnostic)), errors.join('\n'));
+  }
+});
