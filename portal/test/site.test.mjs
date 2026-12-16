@@ -10,6 +10,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadModel } from '../src/lib/model.mjs';
 import { tileRenderings } from '../src/lib/site.mjs';
+import { patternStory, patternUseCase, writeCatalogueFixtures } from './catalogue-fixtures.mjs';
 
 const PACKAGE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The repository the portal documents: the example (these tests run in example/).
@@ -33,37 +34,22 @@ function files(dir, base = dir) {
 const digest = (dir) =>
   Object.fromEntries(files(dir).map((f) => [f, createHash('sha256').update(readFileSync(path.join(dir, f))).digest('hex')]));
 
-// A fake Storybook that lists every web scenario except the last, and a fake
-// Widgetbook whose scenarios.json lists every flutter scenario.
-const storybook = path.join(work, 'storybook-static');
+const { storybook, widgetbook } = writeCatalogueFixtures(path.join(work, 'catalogues'), registry);
 const completeStorybook = path.join(work, 'storybook-complete');
 const secondaryStorybook = path.join(work, 'storybook-secondary');
-const widgetbook = path.join(work, 'widgetbook-web');
-mkdirSync(widgetbook);
 const webScenarios = registry.components.flatMap((c) => c.visualScenarios.filter((s) => s.platforms.includes('web')).map((s) => s.id));
 const omitted = webScenarios.at(-1);
-for (const [dir, scenarios] of [
-  [storybook, webScenarios.slice(0, -1)],
-  [completeStorybook, webScenarios],
-  [secondaryStorybook, ['button/secondary']],
+for (const [dir, storyIds] of [
+  [completeStorybook, [...webScenarios.map((id) => id.replace('/', '--')), patternStory]],
+  [secondaryStorybook, ['button--secondary']],
 ]) {
   mkdirSync(dir);
-  writeFileSync(path.join(dir, 'iframe.html'), '<!doctype html><title>sb</title>');
+  writeFileSync(path.join(dir, 'iframe.html'), readFileSync(path.join(storybook, 'iframe.html')));
   writeFileSync(
     path.join(dir, 'index.json'),
-    JSON.stringify({ entries: Object.fromEntries(scenarios.map((id) => [id.replace('/', '--'), {}])) }),
+    JSON.stringify({ entries: Object.fromEntries(storyIds.map((id) => [id, {}])) }),
   );
 }
-writeFileSync(path.join(widgetbook, 'index.html'), '<!doctype html><base href="/"><title>wb</title>');
-writeFileSync(
-  path.join(widgetbook, 'scenarios.json'),
-  JSON.stringify({
-    theme: { dark: 'Dark', light: 'Light' },
-    scenarios: Object.fromEntries(
-      registry.components.flatMap((c) => c.visualScenarios.filter((s) => s.platforms.includes('flutter')).map((s) => [s.id, `${c.platforms.flutter.catalogue}/${s.id.split('/')[1]}`])),
-    ),
-  }),
-);
 
 const plain = build(path.join(work, 'a'), ['--storybook', 'none', '--widgetbook', 'none']);
 const again = build(path.join(work, 'b'), ['--storybook', 'none', '--widgetbook', 'none']);
@@ -241,3 +227,36 @@ test('the overview names the repository from design.config.json', () => {
 });
 
 export { full, plain };
+
+test('pattern cards embed only exact catalogue manifest matches and retain their text', () => {
+  const noManifest = writeCatalogueFixtures(path.join(work, 'no-manifest'), registry, { manifest: false });
+  const noPattern = writeCatalogueFixtures(path.join(work, 'no-pattern'), registry, { pattern: false });
+  const pattern = registry.patterns.find((entry) => entry.id === 'one-primary-action');
+  const { purpose } = JSON.parse(readFileSync(path.join(ROOT, pattern.contract), 'utf8'));
+  const sb = (theme) => `/storybook/iframe.html?id=${patternStory}&viewMode=story&globals=theme:${theme}`;
+  const wb = (theme) => `/widgetbook/#/?path=${patternUseCase}&theme=%7Bname%3A${theme === 'dark' ? 'Dark' : 'Light'}%7D&preview`;
+  const cases = [
+    [full, '', [sb, wb]],
+    [based, '/kit', [sb, wb]],
+    [plain, '', []],
+    [build(path.join(work, 'web-only'), ['--storybook', storybook, '--widgetbook', noPattern.widgetbook]), '', [sb]],
+    [build(path.join(work, 'flutter-only'), ['--storybook', 'none', '--widgetbook', widgetbook]), '', [wb]],
+    [build(path.join(work, 'no-manifests'), ['--storybook', noManifest.storybook, '--widgetbook', noManifest.widgetbook]), '', []],
+    [build(path.join(work, 'no-patterns'), ['--storybook', noPattern.storybook, '--widgetbook', noPattern.widgetbook]), '', []],
+  ];
+  for (const [dir, base, urls] of cases) {
+    const page = read(dir, 'patterns/index.html');
+    const card = page.match(/<li class="card">.*?<\/li>/s)[0];
+    assert.ok(card.includes(`href="${base}/patterns/${pattern.id}/">${pattern.name}</a>`), dir);
+    assert.ok(card.includes(purpose), dir);
+    assert.ok(card.includes(`${pattern.kind} · uses ${pattern.components.join(', ')}`), dir);
+    assert.equal([...card.matchAll(/<iframe\b/g)].length, urls.length, dir);
+    assert.equal([...page.matchAll(/<iframe\b/g)].length, urls.length, dir);
+    const destinations = [...card.matchAll(/data-tile-preview="([^"]*)"/g)].map(([, data]) =>
+      JSON.parse(data.replaceAll('&quot;', '"').replaceAll('&amp;', '&')));
+    assert.deepEqual(destinations, urls.map((url) => ({ dark: base + url('dark'), light: base + url('light') })), dir);
+  }
+  for (const page of ['components/index.html', 'components/button/index.html', 'coverage/index.html', 'health/index.html']) {
+    assert.equal(read(full, page), read(cases.at(-1)[0], page), page);
+  }
+});

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { storybookUrl, storyIdForScenario, widgetbookPath, widgetbookTheme, widgetbookUrl, rendersScenario } from '../src/lib/previews.mjs';
+import { storybookUrl, storyIdForScenario, widgetbookPath, widgetbookTheme, widgetbookUrl, rendersScenario, patternPreviews } from '../src/lib/previews.mjs';
 
 // The example's registry (these tests run in example/).
 const registry = JSON.parse(readFileSync('design-system/contracts/build/registry.json', 'utf8'));
@@ -54,4 +54,19 @@ test('rendersScenario reads only what a build supplies', () => {
   assert.equal(rendersScenario({ present: true, storyIds: ['button--primary'] }, 'web', 'button/signal'), false);
   assert.equal(rendersScenario({ present: true, map: { scenarios: { 'button/danger': 'a/b/c' } } }, 'flutter', 'button/danger'), true);
   assert.equal(rendersScenario({ present: true, map: { scenarios: {} } }, 'flutter', 'button/danger'), false);
+});
+
+test('pattern IDs keep their contract spelling and only configured platforms get previews', () => {
+  const builds = {
+    web: { present: true, storyIds: ['pattern-legacy--name---default'] },
+    flutter: { present: true, map: { scenarios: { 'pattern-legacy--name-/default': 'patterns/legacy/view' } } },
+  };
+  assert.deepEqual(patternPreviews('legacy--name-', builds, ['web'], ['sepia']), [{
+    label: 'Storybook',
+    urls: { sepia: '/storybook/iframe.html?id=pattern-legacy--name---default&viewMode=story&globals=theme:sepia' },
+  }]);
+  assert.deepEqual(patternPreviews('legacy--name-', builds, ['flutter'], ['sepia']), [{
+    label: 'Widgetbook',
+    urls: { sepia: '/widgetbook/#/?path=patterns/legacy/view&theme=%7Bname%3ASepia%7D&preview' },
+  }]);
 });

@@ -3,6 +3,8 @@ import Page from '../../layouts/Page.astro';
 import { href, site } from '../../lib/site.mjs';
 
 const { patterns } = site();
+const previewUrls = (urls: Record<string, string>) =>
+  JSON.stringify(Object.fromEntries(Object.entries(urls).map(([theme, url]) => [theme, href(url)])));
 ---
 <Page title="Patterns" section="/patterns/" current="/patterns/" description="UX patterns and the components they use.">
   <div class="page-head">
@@ -15,9 +17,24 @@ const { patterns } = site();
         <li class="card">
           <h2 class="card-title"><a class="card-link" href={href(`/patterns/${p.id}/`)}>{p.name}</a></h2>
           <p>{p.contract.purpose}</p>
+          {p.previews.length > 0 && (
+            <div class="pattern-previews">
+              {p.previews.map(({ label, urls }: { label: string; urls: Record<string, string> }) => (
+                <figure>
+                  <figcaption>{label}</figcaption>
+                  <div class="tile-stage tile-stage--live" aria-hidden="true" inert data-tile-preview={previewUrls(urls)}>
+                    <iframe title={`${label} rendering of ${p.name}`} loading="lazy" tabindex="-1"></iframe>
+                  </div>
+                </figure>
+              ))}
+            </div>
+          )}
           <p class="meta">{p.kind} · uses {p.components.join(', ')}</p>
         </li>
       ))}
     </ul>
+  )}
+  {patterns.some((p) => p.previews.length > 0) && (
+    <script is:inline type="module" src={href('/scripts/tiles.js')}></script>
   )}
 </Page>

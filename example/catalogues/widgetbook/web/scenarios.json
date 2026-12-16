@@ -1,0 +1,4 @@
+{
+  "theme": { "dark": "Dark", "light": "Light" },
+  "scenarios": { "pattern-one-primary-action/default": "patterns/one-primary-action/profile-settings" }
+}

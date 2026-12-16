@@ -15,7 +15,7 @@ hand, and no page shows a screenshot of one platform in place of the other.
 | Foundations | `<tokens>/build/css/tokens.css`: every custom property, with its value per theme, grouped as colours, type, space, radius, motion and elevation |
 | Components | `<contracts>/build/registry.json` and each component's contract file |
 | Component detail | the contract (purpose, variants, sizes, states, props, slots, keyboard, accessibility, tokens, examples, `prohibited`), the registry's platform entries and exceptions, and the two catalogue builds |
-| Patterns | each pattern contract in `<contracts>/patterns` |
+| Patterns | each pattern contract in `<contracts>/patterns` and matching entries in the catalogue manifests |
 | Coverage | every registry visual scenario, by platform, against the catalogue builds |
 | Health | the registry, the component sources and routes it should cover, the visual scenarios, the UI source, and the catalogue builds |
 
@@ -62,8 +62,8 @@ scenario, chosen by its registry scenario id:
 The theme names are `themes` from `design.config.json` (title case for
 Widgetbook). The story id is the scenario id with its slash as `--`
 (`button/primary` → `button--primary`); name stories that way. The Widgetbook
-path comes from a `scenarios.json` in the Widgetbook build (`{"<scenario id>":
-"<path>"}`) when there is one; without it, the path is the component's registry
+path comes from the `scenarios` object inside `scenarios.json` in the Widgetbook
+build when there is a mapping; without it, the path is the component's registry
 `platforms.flutter.catalogue` followed by the scenario's second segment
 (`controls/appbutton/primary`). Both rules live in
 `portal/src/lib/previews.mjs`, and its tests pin them.
@@ -81,6 +81,91 @@ move between them). Each preview is in one of four states:
 | not built | the catalogue was not part of this portal build |
 | not in catalogue | the registry lists the scenario for the platform but the supplied build does not render it |
 | no scenario | the registry does not list the scenario for this platform |
+
+### Pattern card previews
+
+For a pattern contract with ID `<pattern-id>`, publish the key
+`pattern-<pattern-id>/default` in each catalogue that renders the pattern:
+
+- In Storybook, give the story meta the ID `pattern-<pattern-id>` and export
+  `Default`. Check that the build's `index.json` has the story
+  `pattern-<pattern-id>--default` under `entries`. Use the `theme` global to
+  apply the configured theme to the story.
+- In Widgetbook, publish `scenarios.json` beside `index.html` in the build.
+  Map the pattern key to the actual use-case path from Widgetbook and use
+  `theme` to map portal themes to the names registered with the theme addon.
+  For example:
+
+  ```json
+  {
+    "theme": { "dark": "Dark", "light": "Light" },
+    "scenarios": {
+      "pattern-one-primary-action/default": "patterns/one-primary-action/profile-settings"
+    }
+  }
+  ```
+
+Each matching build supplies one labelled, illustrative preview. A missing
+manifest or key leaves that slot out. The card's text and detail link remain
+available with or without previews. Consumers keep their existing pattern
+contracts and component scenarios. If a component already registers the same
+key on a platform, that platform's entry remains a component preview and the
+pattern skips that slot. The other platform can still supply the pattern
+preview. Use distinct keys when publishing both previews in the same catalogue.
+
+For Open Assistant and other consumers, add the matching stories and use cases
+to the consumer's catalogue source and publish the manifests with those builds.
+Pass the build directories to `design portal` or configure
+`platforms.web.catalogue` and `platforms.flutter.catalogue` in
+`design.config.json`. The live Open Assistant manifests were unavailable for
+verification. Its cards can show previews once its catalogue builds include
+the matching entries.
+
+### Build the One primary action example
+
+From the root of a disposable kit checkout, use Node 22+, the pnpm version
+pinned in `package.json`, and Flutter 3.41+ on PATH. The opt-in builds use the
+example button in a profile settings screen with **Save changes** and **Cancel**.
+
+```bash
+pnpm install --frozen-lockfile
+
+preview_dir=$(mktemp -d)
+export STORYBOOK_DIR="$preview_dir/storybook"
+(
+  cd example/catalogues/storybook
+  npm install --no-package-lock
+  npm run build -- --output-dir "$STORYBOOK_DIR"
+)
+
+export WIDGETBOOK_DIR="$PWD/example/catalogues/widgetbook/build/web"
+(
+  cd example/catalogues/widgetbook
+  cp ../../flutter/lib/src/components/app_button.dart lib/
+  flutter build web --no-web-resources-cdn --no-wasm-dry-run
+  cp web/scenarios.json build/web/
+)
+
+node cli/bin/design.mjs --root example portal --out "$preview_dir/site" \
+  --storybook "$STORYBOOK_DIR" --widgetbook "$WIDGETBOOK_DIR"
+python3 -m http.server 4321 -d "$preview_dir/site"
+```
+
+Open `http://localhost:4321` and choose **Patterns** in the main navigation.
+On **One primary action**, both previews should show the two actions. In
+browser devtools, look for the story under `#storybook-root` and a Flutter
+view in the Widgetbook frame at the mapped use-case path. Toggle the portal
+theme to check the Storybook global and Widgetbook theme group in the iframe
+URLs. Widgetbook loads a new frame for the new theme.
+
+For a quick review with lightweight fixtures and no catalogue toolchains,
+run this from the same checkout after installing the kit's dependencies:
+
+```bash
+preview_dir=$(mktemp -d)
+node portal/test/catalogue-fixtures.mjs "$preview_dir/site"
+python3 -m http.server 4321 -d "$preview_dir/site"
+```
 
 ## Health
 
