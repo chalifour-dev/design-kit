@@ -68,9 +68,12 @@ build when there is a mapping; without it, the path is the component's registry
 (`controls/appbutton/primary`). Both rules live in
 `portal/src/lib/previews.mjs`, and its tests pin them.
 
-One scenario selector and one theme switch drive both previews. Under 900px
-the previews stack behind Flutter and Website tabs (arrow keys move between
-them). Each preview is in one of four states:
+The Scenarios section lists each registry scenario with its description. Its
+links update both previews and the page's `scenario` query parameter. The first
+registry scenario is selected by default. Both previews follow the header theme
+toggle, and a valid `preview-theme` query parameter sets their initial theme.
+Under 900px the previews stack behind Flutter and Website tabs (arrow keys
+move between them). Each preview is in one of four states:
 
 | State | Shown when |
 |---|---|

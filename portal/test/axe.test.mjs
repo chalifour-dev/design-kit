@@ -89,7 +89,7 @@ for (const width of [1280, 390]) {
 // 32px (measured from Astryx), prose at 15-16px, headings well above both.
 // Touch sizes (17px text, 44px controls) belong to coarse pointers only. See
 // DESIGN.md.
-const CHROME = ['.nav a', '.icon-button', '.side-list a', 'input[type="search"]', 'select', '.segmented label', 'th', 'td'];
+const CHROME = ['.nav a', '.icon-button', '.side-list a', 'input[type="search"]', 'th', 'td'];
 const measure = (selectors) => {
   const px = (v) => parseFloat(v);
   const first = (sel) => document.querySelector(sel);
@@ -158,7 +158,7 @@ test('density: a coarse pointer gets 44px controls', async () => {
   const page = await context.newPage();
   await page.goto(`${origin}/components/button/`, { waitUntil: 'networkidle' });
   assert.ok(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'the emulated phone should report a coarse pointer');
-  for (const sel of ['.icon-button', 'select', '.platform-tabs button']) {
+  for (const sel of ['.icon-button', '.platform-tabs button']) {
     const height = await page.locator(`${sel}:visible`).first().evaluate((e) => e.getBoundingClientRect().height);
     assert.ok(height >= 44, `${sel} is ${height}px tall on a touch screen; touch targets are 44px`);
   }
@@ -168,7 +168,7 @@ test('density: a coarse pointer gets 44px controls', async () => {
   await context.close();
 });
 
-test('the shared controls drive both previews; narrow screens get platform tabs', async () => {
+test('narrow screens get keyboard-operable platform tabs', async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 900 } });
   await page.goto(`${origin}/components/button/`, { waitUntil: 'networkidle' });
   const tabs = page.getByRole('tab');
@@ -179,13 +179,65 @@ test('the shared controls drive both previews; narrow screens get platform tabs'
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.getByRole('tab', { name: 'Website' }).getAttribute('aria-selected'), 'true');
   assert.ok(await page.locator('#preview-web').isVisible());
-  // button/secondary is web only in the example: the Flutter panel says so.
-  await page.selectOption('[data-scenario-select]', 'button/secondary');
-  assert.match(page.url(), /scenario=button%2Fsecondary/);
-  assert.equal(await page.locator('#preview-flutter [data-empty="not-in-scenario"]').getAttribute('hidden'), null);
+  assert.ok(!(await page.locator('#preview-flutter').isVisible()));
   await page.setViewportSize({ width: 1280, height: 900 });
   assert.ok(!(await tabs.first().isVisible()));
   assert.ok(await page.locator('#preview-flutter').isVisible());
+  await page.close();
+});
+
+test('scenario links and legacy query parameters drive the previews', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const componentUrl = `${origin}/components/button/`;
+  await page.goto(`${componentUrl}?scenario=unknown&theme=dark&preview-theme=invalid`);
+  const section = page.getByRole('region', { name: 'Scenarios' });
+  const primary = section.getByRole('link', { name: 'button/primary' });
+  const secondary = section.getByRole('link', { name: 'button/secondary' });
+  const current = section.locator('[aria-current="true"]');
+  const flutter = page.locator('#preview-flutter');
+  const web = page.locator('#preview-web');
+  await current.filter({ hasText: 'button/primary' }).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get('preview-theme'), 'dark');
+
+  await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Scenarios' }).click();
+  assert.equal(new URL(page.url()).hash, '#scenarios');
+  await secondary.click();
+  assert.match(page.url(), /scenario=button%2Fsecondary/);
+  assert.equal(await current.textContent(), 'button/secondary');
+  assert.ok(await flutter.locator('[data-empty="not-in-scenario"]').isVisible());
+  assert.ok(await web.locator('[data-empty="not-built"]').isVisible());
+
+  await page.reload();
+  await current.filter({ hasText: 'button/secondary' }).waitFor();
+  assert.ok(await flutter.locator('[data-empty="not-in-scenario"]').isVisible());
+  await primary.click();
+  assert.equal(await current.textContent(), 'button/primary');
+  for (const panel of [flutter, web])
+    assert.ok(await panel.locator('[data-empty="not-built"]').isVisible());
+
+  await page.goto(`${origin}/coverage/`);
+  await page.getByRole('link', { name: 'button/secondary' }).click();
+  await current.filter({ hasText: 'button/secondary' }).waitFor();
+  assert.ok(await flutter.locator('[data-empty="not-in-scenario"]').isVisible());
+
+  await page.goto(`${componentUrl}?scenario=button%2Fprimary&theme=dark&preview-theme=light`);
+  await page.waitForLoadState('load');
+  assert.equal(new URL(page.url()).searchParams.get('preview-theme'), 'light');
+  await page.getByRole('button', { name: 'Dark theme' }).click();
+  await page.getByRole('button', { name: 'Dark theme' }).click();
+  assert.equal(new URL(page.url()).searchParams.get('preview-theme'), 'dark');
+  await page.close();
+});
+
+test('scenario descriptions render as the registry text', async () => {
+  const registry = JSON.parse(readFileSync('design-system/contracts/build/registry.json', 'utf8'));
+  const page = await browser.newPage();
+  for (const component of registry.components) {
+    await page.goto(`${origin}/components/${component.id}/`);
+    const descriptions = page.getByRole('region', { name: 'Scenarios' }).locator('li > span');
+    assert.deepEqual(await descriptions.allTextContents(),
+      component.visualScenarios.map(({ description }) => description), component.id);
+  }
   await page.close();
 });
 
