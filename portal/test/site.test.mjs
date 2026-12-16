@@ -82,9 +82,9 @@ test('every registry component and pattern has a page; every scenario has an ent
       assert.match(section[1], /<h2 id="scenarios">Scenarios<\/h2>\s*<ul\b/);
       const items = [...section[1].matchAll(/<li>\s*<a href="([^"]+)"[^>]*>([^<]+)<\/a>\s*<span>([^<]*)<\/span>\s*<\/li>/g)];
       assert.equal(items.length, [...section[1].matchAll(/<li\b/g)].length);
-      assert.deepEqual(items.map(([, url, id, description]) => ({ url, id, description })),
-        c.visualScenarios.map(({ id, description }) => ({
-          url: `/components/${c.id}/?scenario=${encodeURIComponent(id)}`, id, description,
+      assert.deepEqual(items.map(([, url, id]) => ({ url, id })),
+        c.visualScenarios.map(({ id }) => ({
+          url: `/components/${c.id}/?scenario=${encodeURIComponent(id)}`, id,
         })));
     } else {
       assert.equal(section, null);

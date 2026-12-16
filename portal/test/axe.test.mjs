@@ -3,7 +3,7 @@
 // Needs Playwright's Chromium (`pnpm --filter @open-assistant/portal exec playwright install chromium`).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createReadStream, existsSync, mkdtempSync, readdirSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -221,6 +221,18 @@ test('scenario links and legacy query parameters drive the previews', async () =
   await page.getByRole('button', { name: 'Dark theme' }).click();
   await page.getByRole('button', { name: 'Dark theme' }).click();
   assert.equal(new URL(page.url()).searchParams.get('preview-theme'), 'dark');
+  await page.close();
+});
+
+test('scenario descriptions render as the registry text', async () => {
+  const registry = JSON.parse(readFileSync('design-system/contracts/build/registry.json', 'utf8'));
+  const page = await browser.newPage();
+  for (const component of registry.components) {
+    await page.goto(`${origin}/components/${component.id}/`);
+    const descriptions = page.getByRole('region', { name: 'Scenarios' }).locator('li > span');
+    assert.deepEqual(await descriptions.allTextContents(),
+      component.visualScenarios.map(({ description }) => description), component.id);
+  }
   await page.close();
 });
 
