@@ -38,8 +38,12 @@ export function storyIdForScenario(scenarioId) {
 
 /** The Storybook preview URL, relative to the portal root. */
 export function storybookUrl(scenarioId, theme) {
+  return storybookStoryUrl(storyIdForScenario(scenarioId), theme);
+}
+
+function storybookStoryUrl(storyId, theme) {
   if (!THEME.test(theme)) throw new Error(`Unknown theme: ${theme}`);
-  return `/storybook/iframe.html?id=${storyIdForScenario(scenarioId)}&viewMode=story&globals=theme:${theme}`;
+  return `/storybook/iframe.html?id=${storyId}&viewMode=story&globals=theme:${theme}`;
 }
 
 /** Widgetbook's node path for a scenario, from `scenarios.json` when given. */
@@ -58,7 +62,11 @@ export function widgetbookTheme(theme, map = null) {
 
 /** The Widgetbook preview URL (preview mode, no panels), relative to the portal root. */
 export function widgetbookUrl(scenarioId, theme, catalogue, map = null) {
-  const path = encodeURIComponent(widgetbookPath(scenarioId, catalogue, map)).replaceAll('%2F', '/');
+  return widgetbookPreviewUrl(widgetbookPath(scenarioId, catalogue, map), theme, map);
+}
+
+function widgetbookPreviewUrl(nodePath, theme, map) {
+  const path = encodeURIComponent(nodePath).replaceAll('%2F', '/');
   const group = encodeURIComponent(`{name:${widgetbookTheme(theme, map)}}`);
   return `/widgetbook/#/?path=${path}&theme=${group}&preview`;
 }
@@ -76,4 +84,28 @@ export function rendersScenario(build, platform, scenarioId) {
   }
   if (!build.map?.scenarios) return null;
   return Object.hasOwn(build.map.scenarios, scenarioId);
+}
+
+/** Pattern cards require a positive manifest match. Pattern IDs follow the
+ * pattern contract schema, independently of component scenario IDs.
+ */
+export function patternPreviews(patternId, builds, platforms, themes) {
+  const key = `pattern-${patternId}/default`;
+  const storyId = key.replace('/', '--');
+  const map = builds.flutter.map;
+  const previews = [];
+  if (platforms.includes('web') && builds.web.storyIds?.includes(storyId)) {
+    previews.push({
+      label: 'Storybook',
+      urls: Object.fromEntries(themes.map((theme) => [theme, storybookStoryUrl(storyId, theme)])),
+    });
+  }
+  const nodePath = map?.scenarios && Object.hasOwn(map.scenarios, key) ? map.scenarios[key] : null;
+  if (platforms.includes('flutter') && typeof nodePath === 'string' && nodePath.trim()) {
+    previews.push({
+      label: 'Widgetbook',
+      urls: Object.fromEntries(themes.map((theme) => [theme, widgetbookPreviewUrl(nodePath, theme, map)])),
+    });
+  }
+  return previews;
 }

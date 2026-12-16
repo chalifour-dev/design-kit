@@ -8,7 +8,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { foundations, parseTokenCss, resolveToken } from './tokens.mjs';
-import { PLATFORMS as ALL_PLATFORMS, rendersScenario, storybookUrl, widgetbookUrl } from './previews.mjs';
+import { PLATFORMS as ALL_PLATFORMS, patternPreviews, rendersScenario, storybookUrl, widgetbookUrl } from './previews.mjs';
 import { findRoot, loadConfig } from '../../../cli/lib/config.mjs';
 
 export const PACKAGE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -286,7 +286,11 @@ export function loadModel({ root = ROOT, storybookDir = null, widgetbookDir = nu
     .sort((a, b) => a.id.localeCompare(b.id));
 
   const patterns = registry.patterns
-    .map((entry) => ({ ...entry, contract: { path: entry.contract, ...readJson(path.join(root, entry.contract)) } }))
+    .map((entry) => ({
+      ...entry,
+      contract: { path: entry.contract, ...readJson(path.join(root, entry.contract)) },
+      previews: patternPreviews(entry.id, builds, PLATFORMS, themes),
+    }))
     .sort((a, b) => a.id.localeCompare(b.id));
 
   return {

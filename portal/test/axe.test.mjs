@@ -3,7 +3,7 @@
 // Needs Playwright's Chromium (`pnpm --filter @open-assistant/portal exec playwright install chromium`).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createReadStream, existsSync, mkdtempSync, readdirSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -13,16 +13,21 @@ import { fileURLToPath } from 'node:url';
 // The build runs as a child `node` from PATH, not process.execPath, which is
 // not a plain Node binary when the runner embeds Node.
 import { chromium } from 'playwright';
+import { patternStory, patternUseCase, writeCatalogueFixtures } from './catalogue-fixtures.mjs';
 
 const require = createRequire(import.meta.url);
 const PACKAGE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const out = path.join(mkdtempSync(path.join(tmpdir(), 'portal-axe-')), 'dist');
+const work = mkdtempSync(path.join(tmpdir(), 'portal-axe-'));
+const out = path.join(work, 'dist');
 // The example repository (these tests run in example/).
-execFileSync('node', [path.join(PACKAGE, 'scripts/build.mjs'), '--out', out, '--storybook', 'none', '--widgetbook', 'none'], { stdio: 'pipe', env: { ...process.env, DESIGN_ROOT: process.cwd() } });
+const registry = JSON.parse(readFileSync('design-system/contracts/build/registry.json', 'utf8'));
+const { storybook, widgetbook } = writeCatalogueFixtures(path.join(work, 'catalogues'), registry);
+execFileSync('node', [path.join(PACKAGE, 'scripts/build.mjs'), '--out', out, '--storybook', storybook, '--widgetbook', widgetbook], { stdio: 'pipe', env: { ...process.env, DESIGN_ROOT: process.cwd() } });
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff' };
 const pages = (function walk(dir) {
   return readdirSync(dir).flatMap((n) => {
+    if (dir === out && ['storybook', 'widgetbook'].includes(n)) return [];
     const full = path.join(dir, n);
     return statSync(full).isDirectory() ? walk(full) : n === 'index.html' ? ['/' + path.relative(out, dir).split(path.sep).join('/')] : [];
   });
@@ -323,3 +328,58 @@ test('a pending search cannot repopulate a cleared or reopened dialog', async ()
   assert.ok(!(await page.locator('#site-search-results').isVisible()));
   await page.close();
 });
+
+for (const width of [1280, 390]) {
+  test(`pattern cards load themed, illustrative previews at ${width}px`, async () => {
+    const page = await browser.newPage({ viewport: { width, height: 850 } });
+    await page.goto(`${origin}/?theme=light`);
+    await page.getByRole('navigation', { name: 'Portal' }).getByRole('link', { name: 'Patterns' }).click();
+    const card = page.locator('main .card').filter({ hasText: 'One primary action' });
+    const title = card.getByRole('link', { name: 'One primary action' });
+    const story = card.locator('iframe[title^="Storybook"]');
+    const widget = card.locator('iframe[title^="Widgetbook"]');
+    await card.scrollIntoViewIfNeeded();
+
+    async function expectPreviews(theme) {
+      const widgetTheme = theme === 'dark' ? 'Dark' : 'Light';
+      for (const [frame, label, url] of [
+        [story, 'Storybook', `/storybook/iframe.html?id=${patternStory}&viewMode=story&globals=theme:${theme}`],
+        [widget, 'Widgetbook', `/widgetbook/#/?path=${patternUseCase}&theme=%7Bname%3A${widgetTheme}%7D&preview`],
+      ]) {
+        await frame.contentFrame().getByRole('heading', { name: `${label} profile settings` }).waitFor();
+        await frame.contentFrame().getByRole('button', { name: 'Save changes' }).waitFor();
+        await frame.contentFrame().getByRole('button', { name: 'Cancel' }).waitFor();
+        assert.equal(await frame.getAttribute('src'), url);
+        assert.equal(await frame.getAttribute('loading'), 'lazy');
+        assert.equal(await frame.getAttribute('tabindex'), '-1');
+        assert.equal(await frame.contentFrame().locator('html').evaluate((el) => el.style.colorScheme), theme);
+      }
+    }
+
+    await expectPreviews('light');
+    const oldWidget = await widget.elementHandle();
+    await page.getByRole('button', { name: 'Dark theme' }).click();
+    await expectPreviews('dark');
+    assert.ok(await oldWidget.evaluate((frame) => !frame.isConnected));
+
+    const [storyBox, widgetBox] = await Promise.all([story.boundingBox(), widget.boundingBox()]);
+    if (width === 390) {
+      assert.equal(storyBox.x, widgetBox.x);
+      assert.ok(storyBox.y + storyBox.height <= widgetBox.y);
+    } else {
+      assert.equal(storyBox.y, widgetBox.y);
+      assert.ok(storyBox.x + storyBox.width <= widgetBox.x);
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+
+    const focus = () => page.evaluate(() => document.activeElement.tagName);
+    await title.focus();
+    await page.keyboard.press('Tab');
+    assert.notEqual(await focus(), 'IFRAME');
+    await page.keyboard.press('Shift+Tab');
+    assert.ok(await title.evaluate((link) => link === document.activeElement));
+    await page.keyboard.press('Enter');
+    await page.waitForURL('**/patterns/one-primary-action/');
+    await page.close();
+  });
+}

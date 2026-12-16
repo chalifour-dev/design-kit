@@ -1,0 +1,11 @@
+{
+  "name": "design-kit-pattern-storybook",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "storybook build" },
+  "devDependencies": {
+    "@storybook/html-vite": "10.6.10",
+    "storybook": "10.6.10",
+    "vite": "^7.0.0"
+  }
+}

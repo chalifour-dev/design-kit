@@ -342,6 +342,13 @@ a.card-link::after { content: ''; position: absolute; inset: 0; border-radius: i
   .cards--explore > li:nth-child(n + 4) { grid-column: span 3; }
 }
 
+/* Pattern cards. */
+.cards--page { grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr)); }
+.pattern-previews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--p-space-md); margin-top: var(--p-space-sm); }
+.pattern-previews figure { min-width: 0; margin: 0; }
+.pattern-previews figcaption { margin-bottom: var(--p-space-xs); color: var(--p-color-ink-2); font-size: var(--p-type-meta-size); }
+.pattern-previews .tile-stage { aspect-ratio: auto; height: 9rem; }
+
 /* Library tiles (components index). */
 .group + .group { margin-top: var(--p-space-giant); }
 .group > h2 { margin-bottom: var(--p-space-xl); font-size: var(--p-type-title-size); }

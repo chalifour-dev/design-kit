@@ -1,0 +1,10 @@
+name: design_kit_pattern_widgetbook
+publish_to: none
+environment:
+  sdk: ^3.11.0
+dependencies:
+  flutter:
+    sdk: flutter
+  widgetbook: 3.23.0
+flutter:
+  uses-material-design: true
