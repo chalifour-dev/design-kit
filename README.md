@@ -44,6 +44,18 @@ dev_dependencies:
 For the web, link `<tokens>/build/css/tokens.css` and use its
 `--ds-*` properties; the TypeScript tokens are beside it.
 
+## Adopting it with an agent
+
+`skills/integrate-design-kit/` is an agent skill that walks an agent
+through adopting the kit in an existing app: surveying it, running
+`design init`, fixing `design.config.json` to the app's layout, mapping the
+app's current colours, spacing and type into tokens, writing contracts for
+its existing components, wiring the specimen page and Flutter scenarios,
+and the CI and portal. Copy it into the app's agent skills (for Claude Code,
+`.claude/skills/integrate-design-kit/`) and ask the agent to integrate the
+design kit. After the kit is installed it is also at
+`node_modules/@chalifour-dev/design-kit/skills/`.
+
 ## Use
 
 ```bash
@@ -72,6 +84,7 @@ npx design portal --out portal-dist
 | `templates/init/` | What `design init` writes. |
 | `templates/portal-hosting/` | An nginx image and Kubernetes manifests, for hosting the portal yourself. |
 | `.github/workflows/` | `gate.yml`, `report.yml`, `portal.yml` (reusable) and the kit's own CI. |
+| `skills/` | Agent skills for working with the kit: `integrate-design-kit`. |
 | `example/` | A small repository using the kit; the tests run against it. |
 | `docs/` | [`cli.md`](docs/cli.md), [`visual-testing.md`](docs/visual-testing.md), [`portal.md`](docs/portal.md), [`workflows.md`](docs/workflows.md). |
 

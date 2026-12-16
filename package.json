@@ -10,7 +10,7 @@
   "bin": {
     "design": "./cli/bin/design.mjs"
   },
-  "files": ["cli/bin", "cli/lib", "tokens/scripts", "contracts/schema", "contracts/scripts", "visual/capture", "visual/scripts", "portal", "!portal/test", "!portal/dist", "!portal/.astro", "templates", "flutter", "docs"],
+  "files": ["cli/bin", "cli/lib", "tokens/scripts", "contracts/schema", "contracts/scripts", "visual/capture", "visual/scripts", "portal", "!portal/test", "!portal/dist", "!portal/.astro", "templates", "flutter", "docs", "skills"],
   "scripts": {
     "test": "pnpm test:cli && pnpm test:tokens && pnpm test:contracts && pnpm test:visual && pnpm test:portal",
     "test:cli": "cd example && node --test ../cli/test/*.test.mjs",
