@@ -20,22 +20,28 @@ export function usageExamples(component, contract) {
   const web = component.platforms.web;
   return (contract.examples ?? []).map((example) => {
     const text = label(example);
-    const args = [`label: '${text}'`];
-    if (example.variant) args.push(`variant: ${flutter.symbol}Variant.${example.variant}`);
-    if (example.size) args.push(`size: ${flutter.symbol}Size.${example.size}`);
-    args.push('onPressed: () {}');
-    const attrs = [];
-    if (example.variant) attrs.push(`variant="${example.variant}"`);
-    if (example.size) attrs.push(`size="${example.size}"`);
     return {
       id: example.id,
       description: example.description,
-      flutter: rendersVariant(component, 'flutter', example.variant)
-        ? `${flutter.symbol}(\n${args.map((a) => `  ${a},`).join('\n')}\n)`
-        : null,
-      web: rendersVariant(component, 'web', example.variant)
-        ? `---\nimport ${web.symbol} from '../components/${web.path.split('/').pop()}';\n---\n<${web.symbol}${attrs.length ? ` ${attrs.join(' ')}` : ''}>${text}</${web.symbol}>`
-        : null,
+      flutter: rendersVariant(component, 'flutter', example.variant) ? flutterSnippet(flutter.symbol, example, text) : null,
+      web: rendersVariant(component, 'web', example.variant) ? webSnippet(web, example, text) : null,
     };
   });
+}
+
+/** The Flutter constructor call for an example. */
+function flutterSnippet(symbol, example, text) {
+  const args = [`label: '${text}'`];
+  if (example.variant) args.push(`variant: ${symbol}Variant.${example.variant}`);
+  if (example.size) args.push(`size: ${symbol}Size.${example.size}`);
+  args.push('onPressed: () {}');
+  return `${symbol}(\n${args.map((a) => `  ${a},`).join('\n')}\n)`;
+}
+
+/** The website component usage for an example. */
+function webSnippet(web, example, text) {
+  const attrs = [];
+  if (example.variant) attrs.push(`variant="${example.variant}"`);
+  if (example.size) attrs.push(`size="${example.size}"`);
+  return `---\nimport ${web.symbol} from '../components/${web.path.split('/').pop()}';\n---\n<${web.symbol}${attrs.length ? ` ${attrs.join(' ')}` : ''}>${text}</${web.symbol}>`;
 }

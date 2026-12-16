@@ -7,7 +7,7 @@
 #       types: [completed]
 #   jobs:
 #     report:
-#       uses: chalifour-dev/design-kit/.github/workflows/report.yml@v0.2.0
+#       uses: chalifour-dev/design-kit/.github/workflows/report.yml@v0.2.1
 #       secrets: inherit
 #
 # It compares the gate's captures, keeps the report (an Actions artifact by
