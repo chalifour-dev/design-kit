@@ -74,12 +74,10 @@ function widgetbookPreviewUrl(nodePath, theme, map) {
 /**
  * Whether a supplied catalogue build renders the scenario: `true` when the
  * build's own index lists it, `false` when it does not, `null` when the build
- * is absent or carries no index to check against. Entries claimed by a
- * pattern preview count as missing for component scenarios.
+ * is absent or carries no index to check against.
  */
-export function rendersScenario(build, platform, scenarioId, patternKeys) {
+export function rendersScenario(build, platform, scenarioId) {
   if (!build?.present) return null;
-  if (patternClaimsScenario(build, platform, scenarioId, patternKeys)) return false;
   if (platform === 'web') {
     if (!build.storyIds) return null;
     return build.storyIds.includes(storyIdForScenario(scenarioId));
@@ -87,8 +85,6 @@ export function rendersScenario(build, platform, scenarioId, patternKeys) {
   if (!build.map?.scenarios) return null;
   return Object.hasOwn(build.map.scenarios, scenarioId);
 }
-
-export const patternPreviewKey = (patternId) => `pattern-${patternId}/default`;
 
 function patternPreviewDestination(build, platform, key) {
   if (!build?.present) return null;
@@ -102,14 +98,11 @@ function patternPreviewDestination(build, platform, key) {
   return typeof nodePath === 'string' && nodePath.trim() ? nodePath : null;
 }
 
-export function patternClaimsScenario(build, platform, scenarioId, patternKeys) {
-  return patternKeys?.has(scenarioId) && patternPreviewDestination(build, platform, scenarioId) !== null;
-}
-
-/** Pattern cards require a positive manifest match on each platform. */
-export function patternPreviews(patternId, builds, platforms, themes) {
-  const key = patternPreviewKey(patternId);
+/** Pattern cards require a manifest match for a key unused by components on that platform. */
+export function patternPreviews(patternId, builds, platforms, themes, componentScenarioIds = {}) {
+  const key = `pattern-${patternId}/default`;
   return ['web', 'flutter'].filter((platform) => platforms.includes(platform)).flatMap((platform) => {
+    if (componentScenarioIds[platform]?.has(key)) return [];
     const build = builds[platform];
     const destination = patternPreviewDestination(build, platform, key);
     if (!destination) return [];

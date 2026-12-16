@@ -8,7 +8,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { foundations, parseTokenCss, resolveToken } from './tokens.mjs';
-import { PLATFORMS as ALL_PLATFORMS, patternClaimsScenario, patternPreviewKey, patternPreviews, rendersScenario, storybookUrl, widgetbookUrl } from './previews.mjs';
+import { PLATFORMS as ALL_PLATFORMS, patternPreviews, rendersScenario, storybookUrl, widgetbookUrl } from './previews.mjs';
 import { findRoot, loadConfig } from '../../../cli/lib/config.mjs';
 
 export const PACKAGE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -180,7 +180,6 @@ const rel = (root, abs) => path.relative(root, abs).split(path.sep).join('/');
 /** Design-system health (plan §15), computed from the registry and the repository. */
 export function computeHealth({
   registry, discovered, builds, platforms: PLATFORMS = ALL_PLATFORMS,
-  patternKeys = new Set(registry.patterns.map((pattern) => patternPreviewKey(pattern.id))),
 }) {
   const components = registry.components;
   const ratio = (numerator, denominator) => ({ numerator, denominator, percent: denominator ? Math.round((numerator / denominator) * 1000) / 10 : null });
@@ -197,7 +196,7 @@ export function computeHealth({
     const implemented = components.filter((c) => c.platforms[platform]?.status === 'implemented');
     const withScenario = implemented.filter((c) => c.visualScenarios.some((s) => s.platforms.includes(platform)));
     const scenarios = implemented.flatMap((c) => c.visualScenarios.filter((s) => s.platforms.includes(platform)));
-    const rendered = scenarios.map((s) => rendersScenario(builds[platform], platform, s.id, patternKeys));
+    const rendered = scenarios.map((s) => rendersScenario(builds[platform], platform, s.id));
     scenarioCoverage[platform] = {
       components: ratio(withScenario.length, implemented.length),
       scenarios: scenarios.length,
@@ -263,7 +262,12 @@ export function loadModel({ root = ROOT, storybookDir = null, widgetbookDir = nu
     values: discoverUnauthorizedValues(root),
   };
 
-  const patternKeys = new Set(registry.patterns.map((pattern) => patternPreviewKey(pattern.id)));
+  const componentScenarioIds = Object.fromEntries(PLATFORMS.map((platform) => [
+    platform,
+    new Set(registry.components.flatMap((entry) => entry.visualScenarios
+      .filter((scenario) => scenario.platforms.includes(platform))
+      .map((scenario) => scenario.id))),
+  ]));
   const components = registry.components
     .map((entry) => {
       const contract = readJson(path.join(root, entry.contract));
@@ -273,12 +277,11 @@ export function loadModel({ root = ROOT, storybookDir = null, widgetbookDir = nu
           PLATFORMS.map((platform) => {
             const build = builds[platform];
             const listed = s.platforms.includes(platform);
-            const reserved = patternClaimsScenario(build, platform, s.id, patternKeys);
-            const renders = rendersScenario(build, platform, s.id, patternKeys);
+            const renders = rendersScenario(build, platform, s.id);
             const state = !listed ? 'not-in-scenario' : !build.present ? 'not-built' : renders === false ? 'missing' : 'embedded';
             const urls = Object.fromEntries(themes.map((theme) => [
               theme,
-              !listed || reserved ? null : platform === 'web'
+              !listed ? null : platform === 'web'
                 ? storybookUrl(s.id, theme)
                 : widgetbookUrl(s.id, theme, entry.platforms.flutter?.catalogue, build.map),
             ]));
@@ -299,7 +302,7 @@ export function loadModel({ root = ROOT, storybookDir = null, widgetbookDir = nu
     .map((entry) => ({
       ...entry,
       contract: { path: entry.contract, ...readJson(path.join(root, entry.contract)) },
-      previews: patternPreviews(entry.id, builds, PLATFORMS, themes),
+      previews: patternPreviews(entry.id, builds, PLATFORMS, themes, componentScenarioIds),
     }))
     .sort((a, b) => a.id.localeCompare(b.id));
 
@@ -321,6 +324,6 @@ export function loadModel({ root = ROOT, storybookDir = null, widgetbookDir = nu
     foundations: foundations(tokens, { themes, prefix: config.cssPrefix }),
     components,
     patterns,
-    health: computeHealth({ registry, discovered, builds, platforms: PLATFORMS, patternKeys }),
+    health: computeHealth({ registry, discovered, builds, platforms: PLATFORMS }),
   };
 }

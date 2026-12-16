@@ -84,7 +84,7 @@ function fixture(files) {
   return root;
 }
 
-test('a pattern claims its preview key only in catalogues with a matching entry', () => {
+test('component scenario registrations take precedence over pattern previews on their platforms', () => {
   const patternId = 'one-primary-action';
   const componentId = 'pattern-one-primary-action';
   const collision = `${componentId}/default`;
@@ -111,35 +111,22 @@ test('a pattern claims its preview key only in catalogues with a matching entry'
   ] }]);
   const { storybook, widgetbook } = writeCatalogueFixtures(path.join(root, 'catalogues'), catalogue);
   const model = loadModel({ root, storybookDir: storybook, widgetbookDir: widgetbook });
-  assert.deepEqual(model.patterns[0].previews.map(({ label }) => label), ['Storybook', 'Widgetbook']);
+  assert.deepEqual(model.patterns[0].previews, []);
   const [renderedComponent] = model.components;
   for (const platform of platforms) {
-    const [reserved, available] = renderedComponent.scenarios.map((scenario) => scenario.previews[platform]);
-    assert.deepEqual(reserved, { state: 'missing', urls: { dark: null, light: null } });
-    assert.equal(available.state, 'embedded');
-    assert.deepEqual(model.health.scenarioCoverage[platform].rendered, { numerator: 1, denominator: 2, percent: 50 });
+    const previews = renderedComponent.scenarios.map((scenario) => scenario.previews[platform]);
+    assert.deepEqual(previews.map(({ state }) => state), ['embedded', 'embedded']);
+    assert.ok(previews[0].urls.light);
+    assert.deepEqual(model.health.scenarioCoverage[platform].rendered, { numerator: 2, denominator: 2, percent: 100 });
   }
-  assert.deepEqual(tileRenderings(renderedComponent).map(({ scenario }) => scenario), [alternate]);
+  assert.deepEqual(tileRenderings(renderedComponent).map(({ scenario }) => scenario), [collision, alternate]);
 
-  const legacy = writeCatalogueFixtures(path.join(root, 'legacy'), catalogue, { manifest: false });
-  const unmatched = writeCatalogueFixtures(path.join(root, 'unmatched'), catalogue, { pattern: false });
+  const webComponent = { ...component, visualScenarios: [{ id: collision, platforms: ['web'] }] };
   const registryFile = path.join(root, 'design-system/contracts/build/registry.json');
-  for (const [platform, options, labels] of [
-    ['web', { storybookDir: legacy.storybook, widgetbookDir: widgetbook }, ['Widgetbook']],
-    ['flutter', { storybookDir: storybook, widgetbookDir: legacy.widgetbook }, ['Storybook']],
-    ['web', { storybookDir: unmatched.storybook, widgetbookDir: widgetbook }, ['Widgetbook']],
-    ['flutter', { storybookDir: storybook, widgetbookDir: unmatched.widgetbook }, ['Storybook']],
-  ]) {
-    const withPattern = loadModel({ root, ...options });
-    writeFileSync(registryFile, JSON.stringify(registry([component])));
-    const withoutPattern = loadModel({ root, ...options });
-    writeFileSync(registryFile, JSON.stringify({ components: [component], patterns: [pattern] }));
-
-    assert.deepEqual(withPattern.patterns[0].previews.map(({ label }) => label), labels);
-    assert.deepEqual(withPattern.components[0].scenarios[0].previews[platform],
-      withoutPattern.components[0].scenarios[0].previews[platform]);
-    assert.deepEqual(withPattern.health.scenarioCoverage[platform], withoutPattern.health.scenarioCoverage[platform]);
-  }
+  writeFileSync(registryFile, JSON.stringify({ components: [webComponent], patterns: [pattern] }));
+  const webCollision = loadModel({ root, storybookDir: storybook, widgetbookDir: widgetbook });
+  assert.deepEqual(webCollision.patterns[0].previews.map(({ label }) => label), ['Widgetbook']);
+  assert.equal(webCollision.components[0].scenarios[0].previews.flutter.state, 'not-in-scenario');
 });
 
 test('routed screens come from the router, with their template and screen scenarios', () => {
