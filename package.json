@@ -1,6 +1,6 @@
 {
   "name": "@chalifour-dev/design-kit",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "A design system kit for a repository: DTCG tokens, component contracts, the `design` CLI, visual capture and diffs for Flutter and the web, a generated portal and reusable GitHub workflows.",

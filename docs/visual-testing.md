@@ -47,7 +47,7 @@ dev_dependencies:
   design_capture:
     git:
       url: https://github.com/chalifour-dev/design-kit.git
-      ref: v0.2.0
+      ref: v0.2.1
       path: flutter
 ```
 

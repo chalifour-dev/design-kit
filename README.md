@@ -13,7 +13,7 @@ Platforms: Flutter and the web.
 The kit is installed from git; nothing is published to a registry.
 
 ```bash
-npm install --save-dev github:chalifour-dev/design-kit#v0.2.0   # or pnpm add -D, yarn add -D
+npm install --save-dev github:chalifour-dev/design-kit#v0.2.1   # or pnpm add -D, yarn add -D
 npx design init --platforms web,flutter --web apps/web --flutter apps/mobile
 npx design generate
 npx design check
@@ -37,7 +37,7 @@ dev_dependencies:
   design_capture:
     git:
       url: https://github.com/chalifour-dev/design-kit.git
-      ref: v0.2.0
+      ref: v0.2.1
       path: flutter
 ```
 
