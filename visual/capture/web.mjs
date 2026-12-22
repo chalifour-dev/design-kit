@@ -46,6 +46,9 @@ export const surfaces = [
   { name: 'desktop', width: 1440, height: 900, deviceScaleFactor: 1, isMobile: false, hasTouch: false },
 ];
 
+/** Renders in flight at once. Each has its own browser context. */
+const concurrency = 4;
+
 /** The site's own pages to capture, from its scenarios module. */
 export const screens = existsSync(join(config.root, web.scenarios))
   ? (await import(pathToFileURL(join(config.root, web.scenarios)).href)).screens ?? []
@@ -147,6 +150,14 @@ async function twice(capture) {
   return first;
 }
 
+/** Runs [tasks], at most [limit] at a time; resolves when all have finished. */
+async function runAll(tasks, limit) {
+  const queue = tasks.values();
+  await Promise.all(Array.from({ length: limit }, async () => {
+    for (const task of queue) await task();
+  }));
+}
+
 // ── Main ─────────────────────────────────────────────────────────────────
 
 async function main() {
@@ -170,6 +181,7 @@ async function capture(dir, out) {
   const browser = await chromium.launch();
   const rows = [];
   const failures = [];
+  const tasks = [];
 
   async function record(id, surface, theme, run) {
     const path = `web/${id}/${surface.name}-${theme}.png`;
@@ -189,19 +201,21 @@ async function capture(dir, out) {
     for (const surface of surfaces) {
       for (const theme of config.themes) {
         // Accessibility of the catalogue pane, once per surface and theme.
-        let opened;
-        try {
-          opened = await open(browser, origin, surface, theme, web.specimens);
-          const violations = await audit(opened.page, `[data-theme="${theme}"]`);
-          if (violations.length) failures.push(`${web.specimens} ${theme} · ${surface.name}: axe ${violations.join('; ')}`);
-        } catch (error) {
-          failures.push(`${web.specimens} ${theme} · ${surface.name}: ${error.message}`);
-        } finally {
-          await opened?.context.close();
-        }
+        tasks.push(async () => {
+          let opened;
+          try {
+            opened = await open(browser, origin, surface, theme, web.specimens);
+            const violations = await audit(opened.page, `[data-theme="${theme}"]`);
+            if (violations.length) failures.push(`${web.specimens} ${theme} · ${surface.name}: axe ${violations.join('; ')}`);
+          } catch (error) {
+            failures.push(`${web.specimens} ${theme} · ${surface.name}: ${error.message}`);
+          } finally {
+            await opened?.context.close();
+          }
+        });
 
         for (const id of componentScenarios()) {
-          await record(id, surface, theme, () => twice(async () => {
+          tasks.push(() => record(id, surface, theme, () => twice(async () => {
             const { context, page } = await open(browser, origin, surface, theme, web.specimens);
             try {
               const specimen = page.locator(`[data-theme="${theme}"] [data-scenario="${id}"]`);
@@ -210,40 +224,44 @@ async function capture(dir, out) {
             } finally {
               await context.close();
             }
-          }));
+          })));
         }
       }
 
       for (const screen of screens) {
         for (const theme of screen.themes ?? config.themes) {
-          let opened;
-          try {
-            opened = await open(browser, origin, surface, theme, screen.path);
-            const violations = await audit(opened.page);
-            if (violations.length) failures.push(`${screen.id} · ${surface.name}: axe ${violations.join('; ')}`);
-            await screen.interact?.(opened.page);
-          } catch (error) {
-            failures.push(`${screen.id} · ${surface.name}: ${error.message}`);
-          } finally {
-            await opened?.context.close();
-          }
-          await record(screen.id, surface, theme, () => twice(async () => {
-            const { context, page } = await open(browser, origin, surface, theme, screen.path);
+          tasks.push(async () => {
+            let opened;
             try {
-              return await page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' });
+              opened = await open(browser, origin, surface, theme, screen.path);
+              const violations = await audit(opened.page);
+              if (violations.length) failures.push(`${screen.id} · ${surface.name}: axe ${violations.join('; ')}`);
+              await screen.interact?.(opened.page);
+            } catch (error) {
+              failures.push(`${screen.id} · ${surface.name}: ${error.message}`);
             } finally {
-              await context.close();
+              await opened?.context.close();
             }
-          }));
+            await record(screen.id, surface, theme, () => twice(async () => {
+              const { context, page } = await open(browser, origin, surface, theme, screen.path);
+              try {
+                return await page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' });
+              } finally {
+                await context.close();
+              }
+            }));
+          });
         }
       }
     }
+    await runAll(tasks, concurrency);
   } finally {
     await browser.close();
     server.close();
   }
 
   if (failures.length) {
+    failures.sort();
     await rm(dir, { recursive: true, force: true });
     console.error(`\n${failures.length} failure(s):\n${failures.map((f) => `  ${f}`).join('\n')}`);
     process.exit(1);

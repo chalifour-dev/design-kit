@@ -80,6 +80,8 @@ scenarios module (`platforms.web.scenarios`) exports as `screens`:
 - **Surface.** Viewport, device scale factor, touch and mobile emulation,
   `prefers-color-scheme`, `prefers-reduced-motion: reduce`, locale `en-US`
   and timezone `UTC`, in a fresh browser context per render.
+- **Concurrency.** Four scenarios render at a time in one browser. Each still
+  renders twice, and the two PNGs must be byte-identical.
 - **Network.** It serves the built `dist/` on a loopback port and aborts
   every other request. A blocked stylesheet or font fails the scenario, so
   the site must serve its own font files (for example from `@fontsource`
