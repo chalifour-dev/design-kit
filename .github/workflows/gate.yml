@@ -221,7 +221,7 @@ jobs:
     # was cancelled, or when the classification itself did not finish.
     needs: [classify, check, capture]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runs-on }}
     steps:
       - env:
           RESULTS: ${{ toJSON(needs) }}
