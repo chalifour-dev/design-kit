@@ -106,8 +106,8 @@ a consumer needs two things:
 
 ## Upgrading
 
-Bump the kit in `package.json` (`github:chalifour-dev/design-kit#v0.2.0`),
-the `@v0.1.0` in the three callers, and the `ref` of `design_capture` in
+Bump the kit in `package.json` (`github:chalifour-dev/design-kit#v0.2.2`),
+the `@v0.2.2` in the three callers, and the `ref` of `design_capture` in
 `pubspec.yaml`, in one pull request. `design affected` treats a kit version
 change as affecting every platform, so that pull request captures everything
 and the report shows what the new kit changes.
